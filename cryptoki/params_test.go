@@ -5,6 +5,7 @@ package cryptoki
 
 import (
 	"bytes"
+	"crypto/rand"
 	"errors"
 	"testing"
 )
@@ -23,6 +24,59 @@ func genAESKey(t *testing.T, sh SessionHandle, bits int, extra ...*Attribute) Ob
 		t.Fatalf("GenerateKey(AES-%d): %v", bits, err)
 	}
 	return key
+}
+
+// genMLDSAKeyPair generates an ML-DSA-44 token key pair.
+func genMLDSAKeyPair(t *testing.T, sh SessionHandle) (pub, priv ObjectHandle) {
+	t.Helper()
+	public := []*Attribute{
+		NewAttribute(CKA_CLASS, CKO_PUBLIC_KEY),
+		NewAttribute(CKA_KEY_TYPE, CKK_ML_DSA),
+		NewAttribute(CKA_TOKEN, true),
+		NewAttribute(CKA_VERIFY, true),
+		NewAttribute(CKA_PARAMETER_SET, CKP_ML_DSA_44),
+	}
+	private := []*Attribute{
+		NewAttribute(CKA_TOKEN, true),
+		NewAttribute(CKA_PRIVATE, true),
+		NewAttribute(CKA_SIGN, true),
+		NewAttribute(CKA_SENSITIVE, true),
+		NewAttribute(CKA_EXTRACTABLE, false),
+	}
+	pub, priv, err := testCtx.GenerateKeyPair(sh, NewMechanism(CKM_ML_DSA_KEY_PAIR_GEN, nil), public, private)
+	if err != nil {
+		t.Fatalf("GenerateKeyPair(CKM_ML_DSA_KEY_PAIR_GEN): %v", err)
+	}
+	return pub, priv
+}
+
+// signVerifyContext signs message under signMech, checks the signature
+// verifies under signMech, and checks it does not verify under wrongMech,
+// whose parameters differ only in the context string.
+func signVerifyContext(t *testing.T, sh SessionHandle, pub, priv ObjectHandle, signMech, wrongMech *Mechanism, message []byte) {
+	t.Helper()
+	if err := testCtx.SignInit(sh, signMech, priv); err != nil {
+		t.Fatalf("initialize ML-DSA signing: %v", err)
+	}
+	sig, err := testCtx.Sign(sh, message)
+	if err != nil {
+		t.Fatalf("sign ML-DSA message: %v", err)
+	}
+
+	if err := testCtx.VerifyInit(sh, signMech, pub); err != nil {
+		t.Fatalf("initialize ML-DSA verification: %v", err)
+	}
+	if err := testCtx.Verify(sh, message, sig); err != nil {
+		t.Fatalf("verify ML-DSA signature: %v", err)
+	}
+
+	// The context is bound to the signature, so a different one must fail.
+	if err := testCtx.VerifyInit(sh, wrongMech, pub); err != nil {
+		t.Fatalf("initialize ML-DSA verification with wrong context: %v", err)
+	}
+	if err := testCtx.Verify(sh, message, sig); !errors.Is(err, Error(CKR_SIGNATURE_INVALID)) {
+		t.Fatalf("verify ML-DSA signature with wrong context: got %v, want CKR_SIGNATURE_INVALID", err)
+	}
 }
 
 func TestIntegrationAESGCM(t *testing.T) {
@@ -210,5 +264,41 @@ func TestIntegrationAuthenticatedWrap(t *testing.T) {
 	// Tampered associated data must make the unwrap fail authentication.
 	if _, err := testCtx.UnwrapKeyAuthenticated(sh, mech, kek, wrapped, []byte("wrong-context"), unwrapTmpl); err == nil {
 		t.Fatal("UnwrapKeyAuthenticated accepted wrong associated data")
+	}
+}
+
+func TestIntegrationNewSignAdditionalContext(t *testing.T) {
+	sh := requireMech(t, CKM_ML_DSA_KEY_PAIR_GEN, CKM_ML_DSA)
+	pub, priv := genMLDSAKeyPair(t, sh)
+
+	message := []byte("message-to-sign")
+	for _, hedgeVariant := range []uint{CKH_HEDGE_PREFERRED, CKH_HEDGE_REQUIRED, CKH_DETERMINISTIC_REQUIRED} {
+		mech := NewMechanismWithParams(CKM_ML_DSA, NewSignAdditionalContext(hedgeVariant, []byte("some context")))
+		wrong := NewMechanismWithParams(CKM_ML_DSA, NewSignAdditionalContext(hedgeVariant, []byte("other context")))
+		signVerifyContext(t, sh, pub, priv, mech, wrong, message)
+	}
+}
+
+func TestIntegrationNewHashSignAdditionalContext(t *testing.T) {
+	sh := requireMech(t, CKM_ML_DSA_KEY_PAIR_GEN, CKM_HASH_ML_DSA)
+	pub, priv := genMLDSAKeyPair(t, sh)
+
+	for _, tc := range []struct {
+		hedgeVariant uint
+		hash         uint
+		size         int
+	}{
+		{CKH_HEDGE_PREFERRED, CKM_SHA512, 64},
+		{CKH_HEDGE_REQUIRED, CKM_SHA3_256, 32},
+		{CKH_DETERMINISTIC_REQUIRED, CKM_SHA256, 32},
+	} {
+		// The message is the digest, computed outside the token.
+		message := make([]byte, tc.size)
+		if _, err := rand.Read(message); err != nil {
+			t.Fatalf("generate message: %v", err)
+		}
+		mech := NewMechanismWithParams(CKM_HASH_ML_DSA, NewHashSignAdditionalContext(tc.hedgeVariant, tc.hash, []byte("some context")))
+		wrong := NewMechanismWithParams(CKM_HASH_ML_DSA, NewHashSignAdditionalContext(tc.hedgeVariant, tc.hash, []byte("other context")))
+		signVerifyContext(t, sh, pub, priv, mech, wrong, message)
 	}
 }

@@ -100,3 +100,97 @@ func TestGCMParamsIgnoresModuleWrittenFields(t *testing.T) {
 		t.Fatalf("IV() with pIv cleared = %x, want %x", got, iv[:8])
 	}
 }
+
+// signAdditionalContextLayout and hashSignAdditionalContextLayout mirror
+// CK_SIGN_ADDITIONAL_CONTEXT and CK_HASH_SIGN_ADDITIONAL_CONTEXT on platforms
+// where CK_ULONG is as wide as a Go uint.
+type signAdditionalContextLayout struct {
+	hedgeVariant uint
+	pContext     *byte
+	ulContextLen uint
+}
+
+type hashSignAdditionalContextLayout struct {
+	signAdditionalContextLayout
+	hash uint
+}
+
+func requireULongIsUint(t *testing.T) {
+	t.Helper()
+	if ULongSize != unsafe.Sizeof(uint(0)) {
+		t.Skipf("CK_ULONG is %d bytes, layout mirror assumes %d", ULongSize, unsafe.Sizeof(uint(0)))
+	}
+}
+
+// checkContext checks the hedge preference and context string in a built
+// CK_SIGN_ADDITIONAL_CONTEXT prefix.
+func checkContext(t *testing.T, got signAdditionalContextLayout, hedgeVariant uint, context []byte) {
+	t.Helper()
+	if got.hedgeVariant != hedgeVariant {
+		t.Errorf("hedgeVariant = %#x, want %#x", got.hedgeVariant, hedgeVariant)
+	}
+	if got.ulContextLen != uint(len(context)) {
+		t.Fatalf("ulContextLen = %d, want %d", got.ulContextLen, len(context))
+	}
+	if len(context) == 0 {
+		if got.pContext != nil {
+			t.Errorf("pContext = %p, want nil for an empty context", got.pContext)
+		}
+		return
+	}
+	if got.pContext == nil {
+		t.Fatal("pContext is nil for a non-empty context")
+	}
+	if b := unsafe.Slice(got.pContext, got.ulContextLen); !bytes.Equal(b, context) {
+		t.Errorf("pContext = %q, want %q", b, context)
+	}
+}
+
+func TestNewSignAdditionalContext(t *testing.T) {
+	requireULongIsUint(t)
+	for _, context := range [][]byte{nil, []byte("context"), bytes.Repeat([]byte{'c'}, maxSignContextLen)} {
+		ptr, size, done := NewSignAdditionalContext(CKH_DETERMINISTIC_REQUIRED, context).build()
+		if uintptr(size) != unsafe.Sizeof(signAdditionalContextLayout{}) {
+			done()
+			t.Fatalf("size = %d, want %d", size, unsafe.Sizeof(signAdditionalContextLayout{}))
+		}
+		checkContext(t, *(*signAdditionalContextLayout)(ptr), CKH_DETERMINISTIC_REQUIRED, context)
+		done()
+	}
+}
+
+func TestNewHashSignAdditionalContext(t *testing.T) {
+	requireULongIsUint(t)
+	for _, context := range [][]byte{nil, []byte("context"), bytes.Repeat([]byte{'c'}, maxSignContextLen)} {
+		ptr, size, done := NewHashSignAdditionalContext(CKH_HEDGE_REQUIRED, CKM_SHA512, context).build()
+		if uintptr(size) != unsafe.Sizeof(hashSignAdditionalContextLayout{}) {
+			done()
+			t.Fatalf("size = %d, want %d", size, unsafe.Sizeof(hashSignAdditionalContextLayout{}))
+		}
+		got := *(*hashSignAdditionalContextLayout)(ptr)
+		checkContext(t, got.signAdditionalContextLayout, CKH_HEDGE_REQUIRED, context)
+		if got.hash != CKM_SHA512 {
+			t.Errorf("hash = %#x, want CKM_SHA512 (%#x)", got.hash, uint(CKM_SHA512))
+		}
+		done()
+	}
+}
+
+// TestSignAdditionalContextRejectsLongContext checks that a context over the
+// 255-byte FIPS 204/205 limit panics instead of reaching the token.
+func TestSignAdditionalContextRejectsLongContext(t *testing.T) {
+	long := make([]byte, maxSignContextLen+1)
+	for name, f := range map[string]func(){
+		"NewSignAdditionalContext":     func() { NewSignAdditionalContext(CKH_HEDGE_PREFERRED, long) },
+		"NewHashSignAdditionalContext": func() { NewHashSignAdditionalContext(CKH_HEDGE_PREFERRED, CKM_SHA256, long) },
+	} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("%s accepted a %d-byte context", name, len(long))
+				}
+			}()
+			f()
+		}()
+	}
+}

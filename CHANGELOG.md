@@ -14,6 +14,24 @@ Versions here describe the Go API of the `cryptoki` and `p11` packages. They are
 independent of the PKCS #11 specification revision the binding targets, which is
 [OASIS PKCS #11 v3.2](https://docs.oasis-open.org/pkcs11/pkcs11-spec/v3.2/pkcs11-spec-v3.2.html).
 
+## [Unreleased]
+
+### Added
+
+- `NewSignAdditionalContext` builds the `CK_SIGN_ADDITIONAL_CONTEXT` parameters for
+  `CKM_ML_DSA` and `CKM_SLH_DSA`: the hedge preference and an optional context string bound
+  to the signature.
+- `NewHashSignAdditionalContext` builds the `CK_HASH_SIGN_ADDITIONAL_CONTEXT` parameters
+  for `CKM_HASH_ML_DSA` and `CKM_HASH_SLH_DSA`, which add the mechanism type of the hash
+  used to digest the message.
+
+  Both panic on a context over 255 bytes, the FIPS 204 and FIPS 205 limit.
+
+### Fixed
+
+- `cryptoki` builds on macOS again. Secret buffers were scrubbed with `explicit_bzero`,
+  which macOS does not provide; they now use `memset_s` there.
+
 ## [1.3.0] - 2026-11-26
 
 ### Security

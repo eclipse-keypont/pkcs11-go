@@ -74,6 +74,37 @@ jobs:
       - name: go vet
         run: go vet ./...
 
+  macos-build-test:
+    name: Build & test (macOS, cgo)
+    runs-on: macos-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26'
+          check-latest: true
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: Build
+        run: make build
+
+      # Apple's headers declare memset_s (used by ck_memzero) only when C11
+      # Annex K is requested, which they do by default only outside
+      # strict-ANSI mode. Build in strict C11 so a missing declaration fails
+      # here rather than for users who set CGO_CFLAGS.
+      - name: Build (strict C11)
+        env:
+          CGO_CFLAGS: -O2 -std=c11
+        run: go build -a ./cryptoki/
+
+      - name: Unit tests
+        run: make test
+
   integration:
     name: Integration (SoftHSMv2 PQC)
     # ubuntu-26.04 ships OpenSSL 3.5, which SoftHSMv2 needs for ML-KEM/ML-DSA.
