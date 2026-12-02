@@ -22,7 +22,7 @@ jobs:
       matrix:
         # Oldest supported (must match the `go` directive in go.mod), previous
         # stable, current stable.
-        go: ['1.21', '1.26', '1.27']
+        go: ['1.21', 'oldstable', 'stable']
     steps:
       - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -61,8 +61,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.26'
-          check-latest: true
+          go-version: 'stable'
 
       # windows-latest ships a MinGW gcc on PATH, which cgo uses to compile the
       # Windows loader path (LoadLibrary/GetProcAddress) in cryptoki/shim.c.
@@ -84,8 +83,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.26'
-          check-latest: true
+          go-version: 'stable'
 
       - name: go vet
         run: go vet ./...
@@ -118,8 +116,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.26'
-          check-latest: true
+          go-version: 'stable'
 
       # Builds SoftHSMv2 main with ML-KEM/ML-DSA against the runner's OpenSSL
       # 3.5 and exports PKCS11_MODULE. The apt libsofthsm2 on ubuntu-24.04 is
@@ -157,8 +154,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.26'
-          check-latest: true
+          go-version: 'stable'
 
       # Builds SoftHSMv3 (pqctoday-hsm) with ML-KEM/ML-DSA against the container's
       # OpenSSL 3.6 and exports PKCS11_MODULE. Complementary to the SoftHSMv2

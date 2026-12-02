@@ -428,13 +428,14 @@ local tags, so run `git fetch --tags` first if the clone may be behind.
 
 Implemented and tested against SoftHSMv3 (PKCS #11 v3.2):
 
-- **`cryptoki`** — the low-level binding: module loading (Unix `dlopen` / Windows
-  `LoadLibrary`), the full v2.x surface (slots, tokens, sessions, login, objects,
-  attributes, find, digest, encrypt/decrypt, sign/verify, key generation,
-  wrap/unwrap/derive, random), structured mechanism parameters
-  (`NewGCMParams`/`NewOAEPParams`/`NewPSSParams`/`NewECDH1DeriveParams`), and the
-  v3.2 entry points (ML-KEM encapsulate/decapsulate, stateless `VerifySignature`,
-  authenticated wrap, session validation flags) dispatched via the 3.2 interface.
+- **`cryptoki`** — the low-level binding: module loading (Unix `dlopen` /
+  Windows `LoadLibrary`), the full v2.x surface (slots, tokens, sessions, login,
+  objects, attributes, find, digest, encrypt/decrypt, sign/verify, key
+  generation, wrap/unwrap/derive, random), structured mechanism parameters
+  (`NewGCMParams`/`NewOAEPParams`/`NewPSSParams`/`NewECDH1DeriveParams`/`NewSignAdditionalContext`/`NewHashSignAdditionalContext`),
+  and the v3.2 entry points (ML-KEM encapsulate/decapsulate, stateless
+  `VerifySignature`, authenticated wrap, session validation flags) dispatched
+  via the 3.2 interface.
 - **`p11`** — the high-level layer: `Module`, `Slot`, `Session`, `Object`, and
   typed `SecretKey` / `PublicKey` / `PrivateKey` / `KeyPair` values.
 

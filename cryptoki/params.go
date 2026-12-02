@@ -10,6 +10,7 @@ package cryptoki
 import "C"
 
 import (
+	"bytes"
 	"fmt"
 	"sync"
 	"unsafe"
@@ -324,25 +325,83 @@ func (p *ecdh1Params) build() (unsafe.Pointer, C.CK_ULONG, func()) {
 // SLH-DSA (FIPS 205) accept.
 const maxSignContextLen = 255
 
+// checkSignContext validates the fields shared by CK_SIGN_ADDITIONAL_CONTEXT
+// and CK_HASH_SIGN_ADDITIONAL_CONTEXT. Accepting only the three defined hedge
+// variants also means the value always fits the platform's CK_ULONG, so it
+// cannot be truncated on its way to the module (CK_ULONG is 32 bits on
+// Windows).
+func checkSignContext(fn string, hedgeVariant uint, context []byte) error {
+	switch hedgeVariant {
+	case CKH_HEDGE_PREFERRED, CKH_HEDGE_REQUIRED, CKH_DETERMINISTIC_REQUIRED:
+	default:
+		return fmt.Errorf("cryptoki: %s: unknown hedge variant %#x", fn, hedgeVariant)
+	}
+	if len(context) > maxSignContextLen {
+		return fmt.Errorf("cryptoki: %s: context must be at most %d bytes, got %d", fn, maxSignContextLen, len(context))
+	}
+	return nil
+}
+
+// hashSignDigests are the digests the generic CKM_HASH_ML_DSA and
+// CKM_HASH_SLH_DSA accept as a pre-hash: those that PKCS #11 v3.2 names for the
+// fixed mechanisms (Table 284) and that have a digest mechanism. The v3.2 text
+// itself does not restrict the hash field, so this list is a deliberate choice.
+// SHA-512/224 and SHA-512/256 are left out on purpose: FIPS 204 allows them,
+// but no PKCS #11 v3.2 HashML-DSA or HashSLH-DSA mechanism names them. SHAKE128
+// and SHAKE256 have no digest mechanism in v3.2. The v3.3 drafts allocate
+// CKM_SHAKE_128 and CKM_SHAKE_256; revisit this list when the headers move to
+// v3.3.
+var hashSignDigests = map[uint]bool{
+	CKM_SHA224:   true,
+	CKM_SHA256:   true,
+	CKM_SHA384:   true,
+	CKM_SHA512:   true,
+	CKM_SHA3_224: true,
+	CKM_SHA3_256: true,
+	CKM_SHA3_384: true,
+	CKM_SHA3_512: true,
+}
+
 type signAdditionalContext struct {
 	hedgeVariant uint
 	pContext     []byte
 }
 
-// NewSignAdditionalContext returns the parameters for the post-quantum
-// signature mechanisms that take a CK_SIGN_ADDITIONAL_CONTEXT (e.g. CKM_ML_DSA
-// and CKM_SLH_DSA): the hedge preference (CKH_HEDGE_PREFERRED,
-// CKH_HEDGE_REQUIRED, or CKH_DETERMINISTIC_REQUIRED) and an optional context
-// string, at most 255 bytes, that is bound to the signature and must match on
-// verification. A longer context is rejected with a panic.
-func NewSignAdditionalContext(hedgeVariant uint, context []byte) MechanismParams {
-	if len(context) > maxSignContextLen {
-		panic(fmt.Sprintf("cryptoki: NewSignAdditionalContext: context must be at most %d bytes, got %d", maxSignContextLen, len(context)))
+// NewSignAdditionalContext returns the parameters for the signature mechanisms
+// whose parameter is a CK_SIGN_ADDITIONAL_CONTEXT: CKM_ML_DSA, CKM_SLH_DSA, and
+// every fixed pre-hash variant CKM_HASH_ML_DSA_<HASH> and
+// CKM_HASH_SLH_DSA_<HASH>. It is NOT the parameter for the generic
+// CKM_HASH_ML_DSA / CKM_HASH_SLH_DSA, which take a
+// CK_HASH_SIGN_ADDITIONAL_CONTEXT (NewHashSignAdditionalContext): a module
+// rejects a parameter whose length is not the struct its mechanism expects,
+// SoftHSM with CKR_MECHANISM_PARAM_INVALID.
+//
+// hedgeVariant is one of:
+//
+//   - CKH_HEDGE_PREFERRED: sign with a fresh random nonce where the module
+//     supports it, and fall back to deterministic signing where it does not.
+//     The fallback drops the FIPS 204/205 hedging that mitigates side-channel
+//     and fault-injection attacks on the signing key.
+//   - CKH_HEDGE_REQUIRED: refuse to sign rather than fall back. Use this when
+//     the mitigation is a requirement.
+//   - CKH_DETERMINISTIC_REQUIRED: deterministic signatures, byte-identical for
+//     identical inputs.
+//
+// Any other hedgeVariant is rejected with an error and nil params.
+//
+// context is bound into the signature and must match on verification; it may be
+// empty and is at most 255 bytes (FIPS 204, FIPS 205). A longer context is
+// rejected with an error and nil params, which must not be passed on: a
+// Mechanism built with nil params signs with no context at all. The bytes are
+// copied, so the caller may reuse or wipe its slice afterwards.
+func NewSignAdditionalContext(hedgeVariant uint, context []byte) (MechanismParams, error) {
+	if err := checkSignContext("NewSignAdditionalContext", hedgeVariant, context); err != nil {
+		return nil, err
 	}
 	return &signAdditionalContext{
 		hedgeVariant: hedgeVariant,
-		pContext:     context,
-	}
+		pContext:     bytes.Clone(context),
+	}, nil
 }
 
 func (p *signAdditionalContext) build() (unsafe.Pointer, C.CK_ULONG, func()) {
@@ -365,22 +424,50 @@ type hashSignAdditionalContext struct {
 	hash         uint
 }
 
-// NewHashSignAdditionalContext returns the parameters for the pre-hash
-// post-quantum signature mechanisms that take a CK_HASH_SIGN_ADDITIONAL_CONTEXT
-// (e.g. CKM_HASH_ML_DSA and CKM_HASH_SLH_DSA): the hedge preference
-// (CKH_HEDGE_PREFERRED, CKH_HEDGE_REQUIRED, or CKH_DETERMINISTIC_REQUIRED), the
-// mechanism type of the hash used to digest the message (e.g. CKM_SHA512), and
-// an optional context string, at most 255 bytes, that is bound to the signature
-// and must match on verification. A longer context is rejected with a panic.
-func NewHashSignAdditionalContext(hedgeVariant uint, hash uint, context []byte) MechanismParams {
-	if len(context) > maxSignContextLen {
-		panic(fmt.Sprintf("cryptoki: NewHashSignAdditionalContext: context must be at most %d bytes, got %d", maxSignContextLen, len(context)))
+// NewHashSignAdditionalContext returns the parameters for the two generic
+// pre-hash mechanisms, CKM_HASH_ML_DSA and CKM_HASH_SLH_DSA. The fixed pre-hash
+// variants (CKM_HASH_ML_DSA_SHA256, CKM_HASH_SLH_DSA_SHA3_512, ...) take a
+// CK_SIGN_ADDITIONAL_CONTEXT instead (NewSignAdditionalContext).
+//
+// hash is the digest the caller applied to the message, and it is bound into
+// the signature along with its FIPS 204/205 AlgorithmIdentifier: the message
+// passed to Sign and Verify must be exactly the output of that digest, at its
+// full length (64 bytes for SHA-512 and SHA3-512, 32 for SHA-256 and SHA3-256,
+// ...).
+// Naming a different hash than the one that produced the bytes yields a
+// signature over data the verifier will not reconstruct; some modules detect a
+// wrong-length input and others do not.
+//
+// hash must be one of the digests PKCS #11 v3.2 names for the fixed pre-hash
+// mechanisms (Table 284): CKM_SHA224, CKM_SHA256, CKM_SHA384, CKM_SHA512, or
+// CKM_SHA3_224 through CKM_SHA3_512. Any other value is rejected with an error
+// and nil params, including SHA-512/224 and SHA-512/256, which FIPS 204 allows
+// but PKCS #11 v3.2 does not name for HashML-DSA or HashSLH-DSA. No HashML-DSA
+// or HashSLH-DSA mechanism offers SHA-1, and SHAKE pre-hashing has fixed
+// mechanisms of its own (CKM_HASH_ML_DSA_SHAKE128 and _SHAKE256, and their
+// SLH-DSA equivalents).
+//
+// hedgeVariant and context are as for NewSignAdditionalContext, including the
+// errors returned for an unknown hedge variant or a context over 255 bytes.
+func NewHashSignAdditionalContext(hedgeVariant uint, hash uint, context []byte) (MechanismParams, error) {
+	if err := checkSignContext("NewHashSignAdditionalContext", hedgeVariant, context); err != nil {
+		return nil, err
+	}
+	if !hashSignDigests[hash] {
+		return nil, fmt.Errorf("cryptoki: NewHashSignAdditionalContext: hash %#x is not one of the pre-hash digests PKCS #11 v3.2 names for HashML-DSA and HashSLH-DSA (SHA-224/256/384/512, SHA3-224/256/384/512)", hash)
 	}
 	return &hashSignAdditionalContext{
 		hedgeVariant: hedgeVariant,
-		pContext:     context,
+		pContext:     bytes.Clone(context),
 		hash:         hash,
-	}
+	}, nil
+}
+
+// hashMechanisms reports the digest this parameter binds, so the mechanism
+// policy judges CKM_HASH_ML_DSA and CKM_HASH_SLH_DSA the same way whether the
+// caller used the structured constructor or raw parameter bytes.
+func (p *hashSignAdditionalContext) hashMechanisms() []uint {
+	return []uint{p.hash}
 }
 
 func (p *hashSignAdditionalContext) build() (unsafe.Pointer, C.CK_ULONG, func()) {

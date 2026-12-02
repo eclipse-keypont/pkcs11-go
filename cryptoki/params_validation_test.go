@@ -149,7 +149,11 @@ func checkContext(t *testing.T, got signAdditionalContextLayout, hedgeVariant ui
 func TestNewSignAdditionalContext(t *testing.T) {
 	requireULongIsUint(t)
 	for _, context := range [][]byte{nil, []byte("context"), bytes.Repeat([]byte{'c'}, maxSignContextLen)} {
-		ptr, size, done := NewSignAdditionalContext(CKH_DETERMINISTIC_REQUIRED, context).build()
+		params, err := NewSignAdditionalContext(CKH_DETERMINISTIC_REQUIRED, context)
+		if err != nil {
+			t.Fatalf("NewSignAdditionalContext(%d-byte context) = %v", len(context), err)
+		}
+		ptr, size, done := params.build()
 		if uintptr(size) != unsafe.Sizeof(signAdditionalContextLayout{}) {
 			done()
 			t.Fatalf("size = %d, want %d", size, unsafe.Sizeof(signAdditionalContextLayout{}))
@@ -162,7 +166,11 @@ func TestNewSignAdditionalContext(t *testing.T) {
 func TestNewHashSignAdditionalContext(t *testing.T) {
 	requireULongIsUint(t)
 	for _, context := range [][]byte{nil, []byte("context"), bytes.Repeat([]byte{'c'}, maxSignContextLen)} {
-		ptr, size, done := NewHashSignAdditionalContext(CKH_HEDGE_REQUIRED, CKM_SHA512, context).build()
+		params, err := NewHashSignAdditionalContext(CKH_HEDGE_REQUIRED, CKM_SHA512, context)
+		if err != nil {
+			t.Fatalf("NewHashSignAdditionalContext(%d-byte context) = %v", len(context), err)
+		}
+		ptr, size, done := params.build()
 		if uintptr(size) != unsafe.Sizeof(hashSignAdditionalContextLayout{}) {
 			done()
 			t.Fatalf("size = %d, want %d", size, unsafe.Sizeof(hashSignAdditionalContextLayout{}))
@@ -177,20 +185,91 @@ func TestNewHashSignAdditionalContext(t *testing.T) {
 }
 
 // TestSignAdditionalContextRejectsLongContext checks that a context over the
-// 255-byte FIPS 204/205 limit panics instead of reaching the token.
+// 255-byte FIPS 204/205 limit is rejected with an error instead of reaching
+// the token.
 func TestSignAdditionalContextRejectsLongContext(t *testing.T) {
 	long := make([]byte, maxSignContextLen+1)
-	for name, f := range map[string]func(){
-		"NewSignAdditionalContext":     func() { NewSignAdditionalContext(CKH_HEDGE_PREFERRED, long) },
-		"NewHashSignAdditionalContext": func() { NewHashSignAdditionalContext(CKH_HEDGE_PREFERRED, CKM_SHA256, long) },
+	signParams, signErr := NewSignAdditionalContext(CKH_HEDGE_PREFERRED, long)
+	hashParams, hashErr := NewHashSignAdditionalContext(CKH_HEDGE_PREFERRED, CKM_SHA256, long)
+	for _, tc := range []struct {
+		name   string
+		params MechanismParams
+		err    error
+	}{
+		{"NewSignAdditionalContext", signParams, signErr},
+		{"NewHashSignAdditionalContext", hashParams, hashErr},
 	} {
-		func() {
-			defer func() {
-				if recover() == nil {
-					t.Errorf("%s accepted a %d-byte context", name, len(long))
+		if tc.err == nil {
+			t.Errorf("%s accepted a %d-byte context", tc.name, len(long))
+		}
+		if tc.params != nil {
+			t.Errorf("%s returned non-nil params with an error", tc.name)
+		}
+	}
+}
+
+// TestSignAdditionalContextRejectsInvalidFields checks that a hedge variant or
+// pre-hash outside the defined values is rejected, including a value that a
+// 32-bit CK_ULONG (Windows) would otherwise truncate to a valid one.
+func TestSignAdditionalContextRejectsInvalidFields(t *testing.T) {
+	shift := 32
+	high := uint(1) << shift // 0 where uint is 32 bits; those cases are skipped
+	for _, tc := range []struct {
+		name         string
+		hedgeVariant uint
+		hash         uint
+		badHedge     bool // NewSignAdditionalContext must reject it too
+		needs64      bool
+	}{
+		{"unknown hedge variant", 3, CKM_SHA256, true, false},
+		{"hedge variant over 32 bits", high | CKH_HEDGE_REQUIRED, CKM_SHA256, true, true},
+		{"SHA-1 pre-hash", CKH_HEDGE_PREFERRED, CKM_SHA_1, false, false},
+		{"SHA-512_224 pre-hash", CKH_HEDGE_PREFERRED, CKM_SHA512_224, false, false},
+		{"SHA-512_256 pre-hash", CKH_HEDGE_PREFERRED, CKM_SHA512_256, false, false},
+		{"non-digest pre-hash", CKH_HEDGE_PREFERRED, CKM_ML_DSA, false, false},
+		{"pre-hash over 32 bits", CKH_HEDGE_PREFERRED, high | CKM_SHA256, false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.needs64 && high == 0 {
+				t.Skip("uint is 32 bits on this platform")
+			}
+			if tc.badHedge {
+				if params, err := NewSignAdditionalContext(tc.hedgeVariant, nil); err == nil || params != nil {
+					t.Errorf("NewSignAdditionalContext(%#x) = %v, %v; want nil params and an error", tc.hedgeVariant, params, err)
 				}
-			}()
-			f()
-		}()
+			}
+			if params, err := NewHashSignAdditionalContext(tc.hedgeVariant, tc.hash, nil); err == nil || params != nil {
+				t.Errorf("NewHashSignAdditionalContext(%#x, %#x) = %v, %v; want nil params and an error", tc.hedgeVariant, tc.hash, params, err)
+			}
+		})
+	}
+}
+
+// TestSignAdditionalContextCopiesContext checks that the built parameter holds
+// the context from construction time, not whatever the caller's slice holds
+// when the operation starts.
+func TestSignAdditionalContextCopiesContext(t *testing.T) {
+	requireULongIsUint(t)
+	ctx := []byte("original")
+	signParams, err := NewSignAdditionalContext(CKH_HEDGE_PREFERRED, ctx)
+	if err != nil {
+		t.Fatalf("NewSignAdditionalContext: %v", err)
+	}
+	hashParams, err := NewHashSignAdditionalContext(CKH_HEDGE_PREFERRED, CKM_SHA256, ctx)
+	if err != nil {
+		t.Fatalf("NewHashSignAdditionalContext: %v", err)
+	}
+	copy(ctx, "mutated!")
+
+	for name, params := range map[string]MechanismParams{
+		"NewSignAdditionalContext":     signParams,
+		"NewHashSignAdditionalContext": hashParams,
+	} {
+		ptr, _, done := params.build()
+		got := *(*signAdditionalContextLayout)(ptr)
+		if b := unsafe.Slice(got.pContext, got.ulContextLen); !bytes.Equal(b, []byte("original")) {
+			t.Errorf("%s: context = %q, want the bytes from construction time", name, b)
+		}
+		done()
 	}
 }

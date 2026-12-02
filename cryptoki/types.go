@@ -48,9 +48,9 @@ type Info struct {
 //
 // For mechanisms whose parameter is plain bytes (an IV, or an all-CK_ULONG
 // struct), set Parameter via NewMechanism. For mechanisms whose CK_*_PARAMS
-// struct contains pointers (GCM, OAEP, ECDH1, …), use NewMechanismWithParams
-// with one of the MechanismParams constructors, which marshal the nested C
-// memory correctly.
+// struct contains pointers (GCM, OAEP, ECDH1, ML-DSA and SLH-DSA, …), use
+// NewMechanismWithParams with one of the MechanismParams constructors, which
+// marshal the nested C memory correctly.
 type Mechanism struct {
 	Mechanism uint
 	Parameter []byte
@@ -74,15 +74,16 @@ func NewMechanism(mechanism uint, parameter []byte) *Mechanism {
 
 // NewMechanismWithParams returns a Mechanism whose parameter is a structured
 // CK_*_PARAMS value built by one of the NewGCMParams / NewOAEPParams /
-// NewECDH1DeriveParams / NewPSSParams constructors. A mechanism policy, if
+// NewECDH1DeriveParams / NewPSSParams / NewSignAdditionalContext /
+// NewHashSignAdditionalContext constructors. A mechanism policy, if
 // installed, is consulted for the mechanism as in NewMechanism, which panics on
 // a rejected mechanism.
 //
-// The digests the parameter names (the OAEP or PSS hash and MGF, the ECDH1 KDF)
-// are judged when the Mechanism is passed to an operation, which then returns
-// the policy's error. They are not checked here: they often come from data, the
-// "alg" header of a JWE for instance, and a panic would let that data crash the
-// process.
+// The digests the parameter names (the OAEP or PSS hash and MGF, the ECDH1
+// KDF, the HashML-DSA or HashSLH-DSA pre-hash) are judged when the Mechanism
+// is passed to an operation, which then returns the policy's error. They are
+// not checked here: they often come from data, the "alg" header of a JWE for
+// instance, and a panic would let that data crash the process.
 func NewMechanismWithParams(mechanism uint, params MechanismParams) *Mechanism {
 	if err := checkMechanism(mechanism); err != nil {
 		panic(err)
