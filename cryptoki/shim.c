@@ -9,6 +9,12 @@
  * dynamic-linker APIs. No third-party binding code is reused.
  */
 
+/* Ask for C11 Annex K so <string.h> declares memset_s on Apple platforms.
+ * Apple's headers only turn it on by default outside strict-ANSI and POSIX
+ * modes, so a build with -std=c11 or _POSIX_C_SOURCE would otherwise fail. It
+ * must come before the first system header. */
+#define __STDC_WANT_LIB_EXT1__ 1
+
 #include "shim.h"
 
 #include <stdlib.h>
@@ -108,9 +114,10 @@ void ck_memzero(void *p, size_t n) {
 #if defined(_WIN32)
 	SecureZeroMemory(p, n);
 #elif defined(__OpenBSD__) || defined(__FreeBSD__) || \
-    (defined(__GLIBC__) && (__GLIBC__ > 2 || (__GLIBC__ == 2 && __GLIBC_MINOR__ >= 25))) || \
-    (defined(__APPLE__) && defined(__MACH__))
+    (defined(__GLIBC__) && (__GLIBC__ > 2 || (__GLIBC__ == 2 && __GLIBC_MINOR__ >= 25)))
 	explicit_bzero(p, n);
+#elif defined(__APPLE__) && defined(__MACH__)
+	memset_s(p, n, 0, n);
 #else
 	volatile unsigned char *v = (volatile unsigned char *)p;
 	while (n--) {

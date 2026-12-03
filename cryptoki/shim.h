@@ -40,9 +40,10 @@ ckModule *ck_load(const char *path, CK_RV *rv, char *errbuf, size_t errlen);
 void ck_unload(ckModule *m);
 
 /* ck_memzero overwrites n bytes at p with zeros using a primitive the compiler
- * is not allowed to optimise away (explicit_bzero / SecureZeroMemory / a
- * volatile fallback). Use it before freeing any buffer that held secret
- * material (PINs, plaintext, key bytes). Safe with p == NULL or n == 0. */
+ * is not allowed to optimise away (explicit_bzero / SecureZeroMemory / memset_s
+ * on Apple platforms / a volatile fallback). Use it before freeing any buffer
+ * that held secret material (PINs, plaintext, key bytes). Safe with p == NULL
+ * or n == 0. */
 void ck_memzero(void *p, size_t n);
 
 /* ck_mlock pins n bytes at p into RAM (mlock) so secret material is not paged
