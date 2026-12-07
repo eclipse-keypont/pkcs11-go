@@ -262,7 +262,15 @@ func cAttributesFits(n int, elemSize uintptr) bool {
 // than a runtime condition, and a panic is the honest response. Take the count
 // rather than a slice so the guard can be tested with a count no allocation
 // could reach; see cAttributesFits.
+//
+// An empty array is a nil pointer, as cAttributes returns for an empty template.
+// That is also what keeps a zero count from reaching cMalloc: C.malloc(0) may
+// return NULL, which cMalloc panics on, and both callers guard n == 0 today but
+// this is the one place the array is sized, so it does not rely on them.
 func cAttributeArray(n int, who string) *C.CK_ATTRIBUTE {
+	if n == 0 {
+		return nil
+	}
 	elem := unsafe.Sizeof(C.CK_ATTRIBUTE{})
 	if !cAttributesFits(n, elem) {
 		panic(fmt.Sprintf("cryptoki: %s: template too large (%d attributes)", who, n))

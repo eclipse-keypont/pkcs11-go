@@ -96,6 +96,21 @@ func TestCAttributeArray(t *testing.T) {
 	free(unsafe.Pointer(arr))
 }
 
+// TestCAttributeArrayEmptyCount checks a zero count yields no allocation rather
+// than C.malloc(0), whose NULL return cMalloc turns into a panic. Both callers
+// guard an empty template today; the helper is the one place the array is sized,
+// so it does not depend on them. unsafe.Slice is what the callers build over the
+// result, so a nil pointer must be a usable empty slice, not a panic.
+func TestCAttributeArrayEmptyCount(t *testing.T) {
+	arr := cAttributeArray(0, "test")
+	if arr != nil {
+		t.Fatalf("cAttributeArray(0) = %v, want nil", arr)
+	}
+	if got := len(unsafe.Slice(arr, 0)); got != 0 {
+		t.Fatalf("unsafe.Slice(nil, 0) has length %d, want 0", got)
+	}
+}
+
 // TestCAttributeArrayRejectsAbsurdCount proves the overflow guard fires before
 // any allocation (CWE-190), on both callers' path. maxOutBuf elements is far
 // past maxOutBuf / sizeof(CK_ATTRIBUTE), so the guard is reached without
