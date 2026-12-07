@@ -308,6 +308,45 @@ make generate          # regenerate cryptoki/zconst.go from pkcs11t.h
 make build test        # compile and run unit tests
 ```
 
+## Packaging
+
+This module is a library, not an application: there is no runtime artifact to
+ship. cgo links the C half into the consumer's binary, so the only shared object
+involved at run time is the PKCS #11 module itself — `libsofthsm2.so`, a vendor
+HSM client — which the system or the vendor already provides. For that reason
+this project deliberately publishes no `.deb`, `.rpm` or other binary packages:
+what it releases is a signed tag and a signed source archive, which is what a
+distribution rebuilds from anyway. A prebuilt artifact would also bake in the
+builder's glibc version and `CK_ULONG` width, the very properties a consumer of
+this binding cares about.
+
+If you are packaging the module for a distribution, these are the properties
+that matter:
+
+- **Build requirements.** A C compiler (`gcc`/`clang`) and `CGO_ENABLED=1`. The
+  three OASIS headers are vendored under `internal/headers/`, so a build needs no
+  network access, and SoftHSM is needed only for the integration tests.
+- **Go version.** The `go` directive in `go.mod` is the floor. The `toolchain`
+  line names the version this project's CI uses; a hermetic or offline build
+  should set `GOTOOLCHAIN=local` so the go command does not try to download it.
+- **Generated files are committed.** `cryptoki/zconst.go`, `zerror.go` and
+  `zattr.go` are checked in, so `make build` and `go build` never run the
+  generator and never need `curl`.
+- **Unit tests need no token.** They run against no HSM; the integration tests
+  self-skip unless `PKCS11_MODULE` points at a module.
+- **32-bit and non-amd64 targets are supported** and built in CI; `CK_ULONG` is
+  read from the C headers at build time (`ULongSize`) rather than assumed.
+
+A build that mirrors what a packager would do:
+
+```bash
+GOTOOLCHAIN=local CGO_ENABLED=1 GOFLAGS=-trimpath go build ./...
+GOTOOLCHAIN=local go test ./...
+```
+
+If you package this module and would like it mentioned here, please open an
+issue.
+
 ## Linting
 
 CI runs [golangci-lint][golangci] (v2) via `.golangci.yml`. Run the same checks
