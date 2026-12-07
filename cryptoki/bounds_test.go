@@ -4,7 +4,10 @@
 package cryptoki
 
 import (
+	"fmt"
+	"strings"
 	"testing"
+	"unsafe"
 )
 
 // TestCMallocNonNil checks the NULL-checking allocator returns usable memory
@@ -79,5 +82,55 @@ func TestMaxListLenSane(t *testing.T) {
 	}
 	if maxListLen > 1<<24 {
 		t.Fatalf("maxListLen = %d, unexpectedly large", maxListLen)
+	}
+}
+
+// TestCAttributeArray checks the shared allocation helper still returns usable
+// memory for a normal count, so tightening the guard did not break the paths
+// cAttributes and GetAttributeValue take.
+func TestCAttributeArray(t *testing.T) {
+	arr := cAttributeArray(2, "test")
+	if arr == nil {
+		t.Fatal("cAttributeArray(2) returned nil")
+	}
+	free(unsafe.Pointer(arr))
+}
+
+// TestCAttributeArrayEmptyCount checks a zero count yields no allocation rather
+// than C.malloc(0), whose NULL return cMalloc turns into a panic. Both callers
+// guard an empty template today; the helper is the one place the array is sized,
+// so it does not depend on them. unsafe.Slice is what the callers build over the
+// result, so a nil pointer must be a usable empty slice, not a panic.
+func TestCAttributeArrayEmptyCount(t *testing.T) {
+	arr := cAttributeArray(0, "test")
+	if arr != nil {
+		t.Fatalf("cAttributeArray(0) = %v, want nil", arr)
+	}
+	if got := len(unsafe.Slice(arr, 0)); got != 0 {
+		t.Fatalf("unsafe.Slice(nil, 0) has length %d, want 0", got)
+	}
+}
+
+// TestCAttributeArrayRejectsAbsurdCount proves the overflow guard fires before
+// any allocation (CWE-190), on both callers' path. maxOutBuf elements is far
+// past maxOutBuf / sizeof(CK_ATTRIBUTE), so the guard is reached without
+// building a template of that size; that is why the helper takes a count rather
+// than a slice, mirroring cAttributesFits. cAttributes' panic wording is
+// asserted verbatim because it predates the helper and a caller may match it.
+func TestCAttributeArrayRejectsAbsurdCount(t *testing.T) {
+	for _, who := range []string{"cAttributes", "GetAttributeValue"} {
+		t.Run(who, func(t *testing.T) {
+			want := fmt.Sprintf("cryptoki: %s: template too large (%d attributes)", who, maxOutBuf)
+			defer func() {
+				r := recover()
+				if r == nil {
+					t.Fatalf("cAttributeArray(%d, %q) did not panic, want the overflow guard", maxOutBuf, who)
+				}
+				if got := fmt.Sprint(r); !strings.Contains(got, want) {
+					t.Fatalf("panic = %q, want %q", got, want)
+				}
+			}()
+			_ = cAttributeArray(maxOutBuf, who)
+		})
 	}
 }

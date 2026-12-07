@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 	"unsafe"
 
@@ -49,14 +50,25 @@ type Ctx struct {
 // SoftHSM) and resolves its function list. It does not call C_Initialize; call
 // Initialize next. The returned Ctx must be released with Destroy.
 //
-// path must be absolute. Loading a module runs its initialisers immediately
-// (it is arbitrary native code by design), and a relative path would let the
-// dynamic linker resolve it against search directories such as LD_LIBRARY_PATH
-// or the current directory — a library-injection risk. Resolve the path
-// yourself (e.g. from a trusted config) before calling New.
+// path must be absolute and must not contain a NUL byte. Loading a module runs
+// its initialisers immediately (it is arbitrary native code by design), and a
+// relative path would let the dynamic linker resolve it against search
+// directories such as LD_LIBRARY_PATH or the current directory — a
+// library-injection risk. Resolve the path yourself (e.g. from a trusted
+// config) before calling New.
 func New(path string) (*Ctx, error) {
+	// The absolute-path check comes first, so a relative path keeps reporting
+	// exactly what it reported before this check existed.
 	if !filepath.IsAbs(path) {
 		return nil, fmt.Errorf("cryptoki: module path must be absolute, got %q", path)
+	}
+	// C.CString stops at the first NUL, but filepath.IsAbs, filepath.Clean in
+	// the callers and an allow-list comparison all see the whole string, so
+	// everything after the NUL would be validated and then silently dropped:
+	// the library the loader opened would not be the library that was checked.
+	// Refuse the path rather than load a prefix of it (CWE-158).
+	if i := strings.IndexByte(path, 0); i >= 0 {
+		return nil, fmt.Errorf("cryptoki: module path contains a NUL byte at offset %d, got %q", i, path)
 	}
 
 	cpath := C.CString(path)

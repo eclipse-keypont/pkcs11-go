@@ -158,7 +158,11 @@ func (c *Ctx) GetAttributeValue(sh SessionHandle, obj ObjectHandle, tmpl []*Attr
 			return nil, fmt.Errorf("cryptoki: GetAttributeValue: %s holds a nested template, which is not supported", AttributeName(a.Type))
 		}
 	}
-	arr := (*C.CK_ATTRIBUTE)(C.malloc(C.size_t(n) * C.size_t(unsafe.Sizeof(C.CK_ATTRIBUTE{}))))
+	// cAttributeArray guards n * sizeof(CK_ATTRIBUTE) against overflow, the
+	// same guard cAttributes applies to a template. n is the caller's template
+	// length: on a 32-bit target a large n would wrap the multiplication and
+	// make the unsafe.Slice below describe more elements than were allocated.
+	arr := cAttributeArray(n, "GetAttributeValue")
 	defer C.free(unsafe.Pointer(arr))
 	list := unsafe.Slice(arr, n)
 	for i, a := range tmpl {

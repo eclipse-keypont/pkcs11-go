@@ -195,15 +195,10 @@ func cAttributes(tmpl []*Attribute) (C.CK_ATTRIBUTE_PTR, C.CK_ULONG, func(), err
 	if err := checkTemplate(tmpl); err != nil {
 		return nil, 0, nil, err
 	}
-	// Guard the size computation against overflow: n * sizeof(CK_ATTRIBUTE)
-	// must fit in a size_t. On a 32-bit target a large n would wrap the
-	// multiplication and make the unsafe.Slice below write past a too-small
-	// allocation. A template is caller-supplied, so an absurd count is a
-	// programming error rather than a runtime condition.
-	if !cAttributesFits(n, unsafe.Sizeof(C.CK_ATTRIBUTE{})) {
-		panic(fmt.Sprintf("cryptoki: cAttributes: template too large (%d attributes)", n))
-	}
-	arr := (*C.CK_ATTRIBUTE)(cMalloc(C.size_t(n) * C.size_t(unsafe.Sizeof(C.CK_ATTRIBUTE{}))))
+	// cAttributeArray guards n * sizeof(CK_ATTRIBUTE) against overflow: on a
+	// 32-bit target a large n would wrap the multiplication and make the
+	// unsafe.Slice below describe more elements than were allocated.
+	arr := cAttributeArray(n, "cAttributes")
 	list := unsafe.Slice(arr, n)
 	type buf struct {
 		p unsafe.Pointer
@@ -253,6 +248,34 @@ func cAttributesFits(n int, elemSize uintptr) bool {
 		return false
 	}
 	return uint64(n) <= uint64(maxOutBuf)/uint64(elemSize)
+}
+
+// cAttributeArray allocates a C array of n CK_ATTRIBUTE structures and returns
+// its pointer; the caller must C.free it. It is the one place the array's size
+// is computed, and it guards that computation against overflow: n *
+// sizeof(CK_ATTRIBUTE) must fit, or on a 32-bit target the multiplication wraps
+// and the unsafe.Slice the caller builds over the result describes more
+// elements than were allocated. who names the caller for the panic message.
+//
+// Both callers pass a caller-supplied count — a template, or the attribute list
+// GetAttributeValue fills in — so an absurd n is a programming error rather
+// than a runtime condition, and a panic is the honest response. Take the count
+// rather than a slice so the guard can be tested with a count no allocation
+// could reach; see cAttributesFits.
+//
+// An empty array is a nil pointer, as cAttributes returns for an empty template.
+// That is also what keeps a zero count from reaching cMalloc: C.malloc(0) may
+// return NULL, which cMalloc panics on, and both callers guard n == 0 today but
+// this is the one place the array is sized, so it does not rely on them.
+func cAttributeArray(n int, who string) *C.CK_ATTRIBUTE {
+	if n == 0 {
+		return nil
+	}
+	elem := unsafe.Sizeof(C.CK_ATTRIBUTE{})
+	if !cAttributesFits(n, elem) {
+		panic(fmt.Sprintf("cryptoki: %s: template too large (%d attributes)", who, n))
+	}
+	return (*C.CK_ATTRIBUTE)(cMalloc(C.size_t(n) * C.size_t(elem)))
 }
 
 // outOp runs a Cryptoki call that writes a variable-length byte result using
