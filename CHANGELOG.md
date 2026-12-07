@@ -24,6 +24,12 @@ independent of the PKCS #11 specification revision the binding targets, which is
   prefix of the path — the library that loaded was not the library that was validated.
   `New` returns an error naming the offset of the NUL. The absolute-path check and its
   wording are unchanged and still come first.
+- `GetAttributeValue` now guards its `CK_ATTRIBUTE` array size computation, as
+  `cAttributes` already did. On a 32-bit target an attribute count large enough to wrap
+  `n * sizeof(CK_ATTRIBUTE)` allocated a too-small block while `unsafe.Slice` described
+  `n` elements, so the binding wrote past the allocation. Both callers share one
+  helper, which panics with the attribute count instead of continuing; `cAttributes`'
+  panic message is unchanged.
 
 ## [1.4.0] - 2026-12-03
 
