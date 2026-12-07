@@ -14,6 +14,17 @@ Versions here describe the Go API of the `cryptoki` and `p11` packages. They are
 independent of the PKCS #11 specification revision the binding targets, which is
 [OASIS PKCS #11 v3.2](https://docs.oasis-open.org/pkcs11/pkcs11-spec/v3.2/pkcs11-spec-v3.2.html).
 
+## [Unreleased]
+
+### Security
+
+- `cryptoki.New` now refuses a module path that contains a NUL byte. `C.CString`
+  stops at the first NUL, while `filepath.IsAbs`, the callers' `filepath.Clean` and an
+  allow-list comparison all see the whole string, so the dynamic loader would open a
+  prefix of the path — the library that loaded was not the library that was validated.
+  `New` returns an error naming the offset of the NUL. The absolute-path check and its
+  wording are unchanged and still come first.
+
 ## [1.4.0] - 2026-12-03
 
 ### Added

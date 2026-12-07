@@ -17,8 +17,9 @@ type Module struct {
 	closeErr  error
 }
 
-// OpenModule loads the PKCS #11 module at path (which must be absolute) and
-// calls C_Initialize. Release it with Close (which finalises and unloads).
+// OpenModule loads the PKCS #11 module at path (which must be absolute and must
+// not contain a NUL byte) and calls C_Initialize. Release it with Close (which
+// finalises and unloads).
 func OpenModule(path string) (*Module, error) {
 	ctx, err := cryptoki.New(path)
 	if err != nil {
