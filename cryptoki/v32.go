@@ -68,7 +68,7 @@ func (c *Ctx) EncapsulateKey(sh SessionHandle, m *Mechanism, pubKey ObjectHandle
 	// allocLen is the capacity of buf. Keep it apart from ctLen, which the data
 	// pass overwrites with whatever length the module reports.
 	allocLen := ctLen
-	buf := cMalloc(ctLen)
+	buf := cMalloc(cSize(ctLen))
 	defer C.free(buf)
 	rv = C.ck_encapsulate_key(mod, C.CK_SESSION_HANDLE(sh), mech,
 		C.CK_OBJECT_HANDLE(pubKey), arr, n, (C.CK_BYTE_PTR)(buf), &ctLen, &key)

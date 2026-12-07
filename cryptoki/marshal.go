@@ -66,9 +66,25 @@ func zfree(p unsafe.Pointer, n C.CK_ULONG) {
 		return
 	}
 	if n > 0 {
-		C.ck_memzero(p, n)
+		C.ck_memzero(p, cSize(n))
 	}
 	C.free(p)
+}
+
+// cSize converts a Cryptoki length (CK_ULONG) into the size_t that malloc,
+// calloc and ck_memzero take. Under ILP32 (linux/386, linux/arm) the two are
+// distinct Go types of the same width, so Go requires the conversion spelled
+// out; it goes through ck_size (see shim.h) because the equivalent Go-side
+// C.size_t(n) is a no-op under LP64 that golangci-lint's unconvert flags as
+// unnecessary. The cast never narrows: CK_ULONG is the platform's unsigned long
+// and size_t is never the narrower of the two (equal under ILP32 and LP64,
+// wider under Windows' LLP64).
+//
+// cSize only converts; it does not bound n. Every caller bounds the length it
+// allocates for first (maxOutBuf, or an allocation capacity it recorded), so a
+// bogus module-reported value cannot drive an oversized allocation.
+func cSize(n C.CK_ULONG) C.size_t {
+	return C.ck_size(n)
 }
 
 // cMalloc allocates n bytes of C heap memory and panics if the allocation
@@ -325,7 +341,7 @@ func outOp(end opEnder, call func(out C.CK_BYTE_PTR, outLen *C.CK_ULONG) C.CK_RV
 		// it for cleanup could write past the allocation. Always scrub and free
 		// using allocCap, and require a successful returned length to fit both
 		// allocCap and maxOutBuf before copying it out.
-		buf := cMalloc(allocCap)
+		buf := cMalloc(cSize(allocCap))
 		// Advertise the real output capacity (zero when sizing reported none)
 		// so the provider does not write past the allocation.
 		n = want

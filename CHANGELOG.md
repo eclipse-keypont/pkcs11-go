@@ -14,6 +14,26 @@ Versions here describe the Go API of the `cryptoki` and `p11` packages. They are
 independent of the PKCS #11 specification revision the binding targets, which is
 [OASIS PKCS #11 v3.2](https://docs.oasis-open.org/pkcs11/pkcs11-spec/v3.2/pkcs11-spec-v3.2.html).
 
+## [Unreleased]
+
+### Fixed
+
+- `cryptoki` builds on 32-bit targets (`linux/386`, `linux/arm`). Four places
+  passed a `CK_ULONG` length where the C side takes a `size_t` — `ck_memzero`
+  in `zfree`, plus `cMalloc` in `outOp` and `EncapsulateKey` and `calloc` in
+  `GetAttributeValue`. Go's cgo type checker rejects that because the two C
+  typedefs are distinct Go types of the same width under ILP32; under LP64 and
+  on Windows the conversions were no-ops and compiled silently. The lengths are
+  now widened by `ck_size` (see `cryptoki/shim.h`), which cannot narrow.
+  Reported by Simon Josefsson for the Debian i386 build (#58).
+
+### Changed
+
+- CI now builds `linux/386` (and runs the unit tests on it), `linux/arm`
+  (armv7), `linux/arm64`, `linux/riscv64` and `linux/s390x` (big-endian), and
+  runs the macOS job on both the Apple silicon and Intel images, pinned instead
+  of following `macos-latest`.
+
 ## [1.4.1] - 2026-12-07
 
 ### Security

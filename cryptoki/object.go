@@ -214,7 +214,7 @@ func (c *Ctx) GetAttributeValue(sh SessionHandle, obj ObjectHandle, tmpl []*Attr
 			// Zeroed, so that a module reading the buffer as an array of
 			// CK_ATTRIBUTE (an array attribute this package does not know
 			// about) finds NULL value pointers rather than heap garbage.
-			p := C.calloc(1, list[i].ulValueLen)
+			p := C.calloc(1, cSize(list[i].ulValueLen))
 			if p == nil {
 				panic("cryptoki: C.calloc failed (out of memory)")
 			}
