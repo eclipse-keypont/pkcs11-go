@@ -39,6 +39,16 @@ ckModule *ck_load(const char *path, CK_RV *rv, char *errbuf, size_t errlen);
 /* ck_unload drops the function-list references and closes the library. */
 void ck_unload(ckModule *m);
 
+/* ck_size widens a Cryptoki length (CK_ULONG) to the size_t that malloc,
+ * calloc and ck_memzero take. It exists so the Go side never converts between
+ * the two C typedefs: an ILP32 target (linux/386, linux/arm) rejects a
+ * CK_ULONG where a size_t is wanted, while under LP64 the same Go conversion is
+ * a no-op that golangci-lint's unconvert reports as unnecessary. The cast never
+ * narrows — CK_ULONG is unsigned long and size_t is never the narrower of the
+ * two on a supported target (equal under ILP32 and LP64, wider under Windows'
+ * LLP64). Callers bound the length they allocate for before calling. */
+static inline size_t ck_size(CK_ULONG n) { return (size_t)n; }
+
 /* ck_memzero overwrites n bytes at p with zeros using a primitive the compiler
  * is not allowed to optimise away (explicit_bzero / SecureZeroMemory / memset_s
  * on Apple platforms / a volatile fallback). Use it before freeing any buffer
