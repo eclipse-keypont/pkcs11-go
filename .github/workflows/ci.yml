@@ -48,6 +48,99 @@ jobs:
       - name: Unit tests
         run: make test
 
+  # Every other architecture the module claims to support. They are cheap: a
+  # cgo compile plus a type check, no token, no emulator. The point is to keep
+  # the marshalling honest about CK_ULONG and size_t widths — issue #58 was four
+  # CK_ULONG-to-size_t conversions that only fail to compile under ILP32, so an
+  # amd64-only matrix cannot see them.
+  cross-arch:
+    name: Build (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    # A cross-compile failure is only interesting if amd64 is healthy; queue
+    # behind it rather than burn minutes on a broken tree.
+    needs: build-test
+    env:
+      GOTOOLCHAIN: local
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # ILP32, the width issue #58 hit. This entry also runs the unit tests:
+          # an i386 binary executes natively on the x86_64 runner, so the
+          # 4-byte CK_ULONG code paths (GetAttributeValue, outOp,
+          # EncapsulateKey) are exercised rather than merely compiled.
+          - name: linux/386
+            goarch: '386'
+            cc: 'gcc -m32'
+            apt: 'gcc-multilib libc6-dev-i386 libc6:i386'
+            test: true
+            i386: true
+          # The other 32-bit target Debian and its derivatives build for.
+          - name: linux/arm (armv7)
+            goarch: 'arm'
+            goarm: '7'
+            cc: 'arm-linux-gnueabihf-gcc'
+            apt: 'gcc-arm-linux-gnueabihf libc6-dev-armhf-cross'
+          - name: linux/arm64
+            goarch: 'arm64'
+            cc: 'aarch64-linux-gnu-gcc'
+            apt: 'gcc-aarch64-linux-gnu libc6-dev-arm64-cross'
+          - name: linux/riscv64
+            goarch: 'riscv64'
+            cc: 'riscv64-linux-gnu-gcc'
+            apt: 'gcc-riscv64-linux-gnu libc6-dev-riscv64-cross'
+          # Big-endian: CK_ULONG values cross the boundary as raw bytes and are
+          # decoded with binary.NativeEndian, so this is the entry that fails if
+          # the marshalling ever assumes little-endian.
+          - name: linux/s390x
+            goarch: 's390x'
+            cc: 's390x-linux-gnu-gcc'
+            apt: 'gcc-s390x-linux-gnu libc6-dev-s390x-cross'
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 'stable'
+
+      # libc6:i386 is a foreign architecture, so it has to be enabled before apt
+      # can resolve it.
+      - name: Enable i386 packages
+        if: matrix.i386
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update
+
+      # Every entry lists its libc6-dev-*-cross package explicitly. The
+      # gcc-*-linux-gnu packages only Recommend it, so --no-install-recommends
+      # would leave the cross compiler without a target glibc: it then falls
+      # back to the host's /usr/include and dies on bits/wordsize.h.
+      - name: Install cross C toolchain
+        run: sudo apt-get install -y --no-install-recommends ${{ matrix.apt }}
+
+      - name: go vet & build
+        env:
+          CGO_ENABLED: '1'
+          GOARCH: ${{ matrix.goarch }}
+          GOARM: ${{ matrix.goarm }}
+          CC: ${{ matrix.cc }}
+        run: |
+          go vet ./...
+          go build ./...
+
+      # Integration tests self-skip without PKCS11_MODULE, so this is the unit
+      # suite running against a 32-bit Go runtime and libc.
+      - name: Unit tests
+        if: matrix.test
+        env:
+          CGO_ENABLED: '1'
+          GOARCH: ${{ matrix.goarch }}
+          GOARM: ${{ matrix.goarm }}
+          CC: ${{ matrix.cc }}
+        run: go test ./...
+
   windows-build:
     name: Build (windows/amd64, cgo)
     runs-on: windows-latest
@@ -74,8 +167,21 @@ jobs:
         run: go vet ./...
 
   macos-build-test:
-    name: Build & test (macOS, cgo)
-    runs-on: macos-latest
+    name: Build & test (macOS ${{ matrix.arch }}, cgo)
+    # Pin the image instead of using macos-latest: -latest currently resolves to
+    # the Apple silicon image, but the label migrates between OS versions and
+    # architectures, and a silent switch would drop the Intel or the arm64
+    # coverage without any visible change here. macOS 26 is the arm64 image
+    # (Apple silicon); macos-26-intel is its x64 counterpart.
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-26
+            arch: arm64
+          - runner: macos-26-intel
+            arch: amd64
     steps:
       - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
