@@ -356,6 +356,29 @@ make integration PKCS11_MODULE=/path/to/libsofthsmv3.so
 
 [softhsm]: https://github.com/pqctoday-org/pqctoday-hsm
 
+## Supported platforms
+
+The binding is cgo: it needs a C toolchain to build and a PKCS #11 module
+(`.so`/`.dylib`) to run. `CK_ULONG` is read from the C headers at build time
+(`ULongSize`) rather than assumed, so the 4-byte width of ILP32 targets and of
+Windows' LLP64 model and the 8-byte width of LP64 targets are both handled.
+
+| Target | CI |
+| --- | --- |
+| `linux/amd64` | build, vet, unit tests |
+| `linux/386` | build, vet, unit tests |
+| `linux/arm` (armv7) | build, vet |
+| `linux/arm64` | build, vet |
+| `linux/riscv64` | build, vet |
+| `linux/s390x` (big-endian) | build, vet |
+| `macos/arm64` (Apple silicon) | build, vet, unit tests |
+| `macos/amd64` (Intel) | build, vet, unit tests |
+| `windows/amd64` | not yet supported: the `LoadLibrary` path needs patching |
+
+Only `linux/386` runs the unit tests among the cross-compiled targets: an i386
+binary executes natively on the x86_64 runner, whereas the others would need an
+emulator. Integration tests are run on `linux/amd64` only, against SoftHSM.
+
 ## Releases & verification
 
 As a Go library, integrity for `go get` consumers is already provided by the Go
