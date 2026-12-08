@@ -4,7 +4,6 @@
 package cryptoki
 
 /*
-#cgo CFLAGS: -I${SRCDIR}/../internal/headers
 #cgo linux LDFLAGS: -ldl
 #cgo darwin LDFLAGS: -ldl
 
@@ -25,6 +24,12 @@ import (
 
 	_ "github.com/eclipse-keypont/pkcs11-go/internal/headers" // vendor anchor: ensures go mod vendor copies the C headers
 )
+
+// The vendored header directory is deliberately not on the -I search path:
+// shim.h includes it by relative path, so only the quoted includes of the C
+// surface resolve there. In system-header mode (-tags pkcs11_system_headers)
+// the angle-bracket #include <pkcs11.h> in internal/headers/platform.h can then
+// pick up the system header set. See internal/headers/platform.h.
 
 // errClosed is returned by Ctx methods invoked after Destroy.
 var errClosed = errors.New("cryptoki: module is closed")

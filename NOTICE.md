@@ -36,6 +36,49 @@ The MIT license that covers the rest of this repository applies to the original
 Go code and `platform.h`, **not** to the OASIS-copyrighted headers, which remain
 under the OASIS notice above.
 
+## Optional build against system headers (NSS)
+
+The vendored OASIS headers are the default and the only headers this repository
+distributes. An opt-in build tag switches compilation to a PKCS #11 header set
+already installed on the machine:
+
+```sh
+go build -tags pkcs11_system_headers ./...
+go test  -tags pkcs11_system_headers ./...
+```
+
+This exists because Debian cannot ship the OASIS headers (see
+<https://github.com/eclipse-keypont/pkcs11-go/issues/64>): its `pkcs11-go`
+packaging can follow what `golang-github-miekg-pkcs11` does and build against
+NSS (Network Security Services, Mozilla's cryptography library) instead. In
+this mode `internal/headers/platform.h` includes `<pkcs11.h>` with angle
+brackets and leaves the five `CK_*` macros to the system headers, and
+`cryptoki/headers_system.go` adds `pkg-config: nss` so the NSPR include
+directory comes along too. Debian's package is `libnss3-dev`; RHEL family
+distributions call it `nss-devel`.
+
+The NSS headers used in this mode are **not** part of this repository: they are
+read from the build host and neither vendored nor redistributed. They are
+licensed differently from the OASIS files:
+
+- NSS is licensed under the Mozilla Public License 2.0 (`MPL-2.0`), the notice
+  NSS puts at the top of each file: *"This Source Code Form is subject to the
+  terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+  distributed with this file, You can obtain one at
+  http://mozilla.org/MPL/2.0/."*
+- NSS's `pkcs11.h`, `pkcs11t.h` and `pkcs11f.h` additionally retain the legacy
+  RSA Security notice: *"Copyright (C) 1994-1999 RSA Security Inc. Licence to
+  copy this document is granted provided that it is identified as 'RSA Security
+  In.c Public-Key Cryptography Standards (PKCS)' in all material mentioning or
+  referencing this document."* The originals are at
+  <https://github.com/nss-dev/nss>.
+
+Building against those headers does not change the licence of this repository's
+code and does not link NSS into the binary: the cgo binding still loads whatever
+PKCS #11 shared object it is given. It does mean the build depends on the
+system's header set, and that the two header sets must be kept compatible; the
+CI `system-headers` job builds and tests this mode alongside the default one.
+
 ## Integrity
 
 Recorded SHA-256 digests of the vendored upstream headers:

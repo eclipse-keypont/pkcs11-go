@@ -244,6 +244,19 @@ make refresh-headers   # re-downloads from the exact commit above and prints sha
 The full OASIS copyright notice and IPR policy statement for these headers is in
 [`NOTICE.md`](./NOTICE.md).
 
+The vendored set is the default and the only one this repository distributes.
+An opt-in build tag, `pkcs11_system_headers`, compiles against the PKCS #11
+headers already installed on the build machine (NSS on Debian, via
+`pkg-config`) for distributions that cannot ship the OASIS files:
+
+```bash
+make build-system-headers   # go build -tags pkcs11_system_headers ./...
+```
+
+See [“Optional build against system headers
+(NSS)”](./NOTICE.md#optional-build-against-system-headers-nss) for what changes
+and how the two header sets are licensed.
+
 ## State of the Art: Other Go PKCS #11 Projects
 
 This section compares `github.com/eclipse-keypont/pkcs11-go` to other projects.

@@ -14,26 +14,50 @@
  *
  * Derived solely from the OASIS PKCS #11 v3.2 header documentation; it is not a
  * copy of any third-party Go binding's helper header.
+ *
+ * System-header mode (build tag pkcs11_system_headers, -DPKCS11_USE_SYSTEM_HEADERS)
+ * pulls in the PKCS #11 headers installed on the machine instead of the vendored
+ * OASIS ones — NSS's on Debian and its derivatives. Those header sets define the
+ * five macros themselves, so this file must not define them again (a differing
+ * redefinition is a warning, and some sets define the pointers with a calling
+ * convention we would otherwise override). Only NULL_PTR stays unconditional:
+ * it is not part of the system headers' macro block but shim.c uses it. The
+ * include uses angle brackets so it skips the vendored copies, which are
+ * reached only by the quoted includes of the C surface (shim.h includes this
+ * file by relative path) and never through a -I search path.
  */
 
 #ifndef ECLIPSE_KEYPONT_PKCS11_PLATFORM_H
 #define ECLIPSE_KEYPONT_PKCS11_PLATFORM_H 1
 
+#ifdef PKCS11_USE_SYSTEM_HEADERS
+
+/* The system header set supplies CK_PTR, CK_DECLARE_FUNCTION,
+ * CK_DEFINE_FUNCTION, CK_DECLARE_FUNCTION_POINTER and CK_CALLBACK_FUNCTION. */
+#  define PKCS11_H <pkcs11.h>
+
+#else /* vendored OASIS headers */
+
 /* 1. CK_PTR: the indirection string for making a pointer to an object. */
-#define CK_PTR *
+#  define CK_PTR *
 
 /* 2/3. Cryptoki function declarations/definitions. On Unix no special export
  *      decoration is needed, so the name is emitted as-is. */
-#define CK_DECLARE_FUNCTION(returnType, name)         returnType name
-#define CK_DEFINE_FUNCTION(returnType, name)          returnType name
+#  define CK_DECLARE_FUNCTION(returnType, name)         returnType name
+#  define CK_DEFINE_FUNCTION(returnType, name)          returnType name
 
 /* 4. Pointer to a Cryptoki API function. */
-#define CK_DECLARE_FUNCTION_POINTER(returnType, name) returnType (* name)
+#  define CK_DECLARE_FUNCTION_POINTER(returnType, name) returnType (* name)
 
 /* 5. Pointer to an application-supplied callback function. */
-#define CK_CALLBACK_FUNCTION(returnType, name)        returnType (* name)
+#  define CK_CALLBACK_FUNCTION(returnType, name)        returnType (* name)
 
-/* NULL_PTR: the null pointer value. */
+#  define PKCS11_H "pkcs11.h"
+
+#endif /* PKCS11_USE_SYSTEM_HEADERS */
+
+/* NULL_PTR: the null pointer value. Not one of the five macros, and shim.c
+ * needs it, so it is defined in both modes. */
 #ifndef NULL_PTR
 #define NULL_PTR 0
 #endif
@@ -49,11 +73,13 @@
 
 #ifdef PACKED_STRUCTURES
 #  pragma pack(push, 1)
-#  include "pkcs11.h"
+#  include PKCS11_H
 #  pragma pack(pop)
 #else
-#  include "pkcs11.h"
+#  include PKCS11_H
 #endif
+
+#undef PKCS11_H
 
 /*
  * Naturally aligned mirror of CK_INFO.
