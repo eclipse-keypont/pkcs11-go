@@ -1,6 +1,6 @@
 //go:build pkcs11_system_headers
 
-// SPDX-FileCopyrightText: Copyright (c) 2026 The Eclipse Foundation and pkcs11-go Authors
+// SPDX-FileCopyrightText: Copyright (c) 2026 The Eclipse Foundation and pkcs11-go Contributors
 // SPDX-License-Identifier: MIT
 
 package cryptoki
