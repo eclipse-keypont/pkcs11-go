@@ -344,7 +344,8 @@ that matter:
 
 - **Build requirements.** A C compiler (`gcc`/`clang`) and `CGO_ENABLED=1`. The
   three OASIS headers are vendored under `internal/headers/`, so a build needs no
-  network access, and SoftHSM is needed only for the integration tests.
+  network access (unless you repack them out, see below), and SoftHSM is needed
+  only for the integration tests.
 - **Go version.** The `go` directive in `go.mod` is the floor. The `toolchain`
   line names the version this project's CI uses; a hermetic or offline build
   should set `GOTOOLCHAIN=local` so the go command does not try to download it.
@@ -365,6 +366,60 @@ GOTOOLCHAIN=local go test ./...
 
 If you package this module and would like it mentioned here, please open an
 issue.
+
+### If your distribution cannot ship the OASIS headers
+
+The three vendored headers carry the OASIS copyright and are distributed under
+the OASIS IPR Policy (see [`NOTICE.md`](./NOTICE.md)). If that is not acceptable
+for your archive — Debian `main` takes this view — you do not have to fork or
+patch the cgo sources. Repack the three files out and build with
+`-tags pkcs11_system_headers`, which compiles against the PKCS #11 headers
+already installed on the build host.
+
+What to exclude — note that the paths are directory-qualified, unlike a
+flat-layout binding's bare `pkcs11.h`:
+
+```
+internal/headers/pkcs11.h
+internal/headers/pkcs11t.h
+internal/headers/pkcs11f.h
+```
+
+Keep `internal/headers/platform.h` (MIT, original work) and `NOTICE.md`: the
+latter still explains why the tag exists.
+
+For Debian, the header of `debian/copyright`:
+
+```
+Files-Excluded:
+    internal/headers/pkcs11.h
+    internal/headers/pkcs11t.h
+    internal/headers/pkcs11f.h
+Comment: OASIS PKCS #11 headers are not shipped in main; the package builds
+ with -tags pkcs11_system_headers against NSS's MPL-2.0 headers instead.
+```
+
+and `debian/rules`:
+
+```make
+export GOTOOLCHAIN = local
+export GOFLAGS += -tags=pkcs11_system_headers
+```
+
+Build dependencies: `libnss3-dev` and `pkg-config` (`nss-devel` on the RHEL
+family). NSS's `pkcs11.h` includes `prtypes.h`, and `nss.pc` also emits
+`-I/usr/include/nspr`, which is why `pkg-config` is used rather than a bare
+`-I/usr/include/nss`.
+
+What you give up is the default mode's test run: use
+`go test -tags pkcs11_system_headers ./...` (`make test-system-headers`) instead.
+CI builds and tests both modes on every pull request, so the tagged mode is not a
+second code path a packager has to maintain. Unit tests still need no token;
+integration tests self-skip without `PKCS11_MODULE`.
+
+Repack from the GitHub source archive. If you package the module proxy zip
+instead, you cannot strip files, and the OASIS headers arrive with no way to
+remove them.
 
 ## Linting
 
