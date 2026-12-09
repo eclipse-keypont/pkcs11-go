@@ -15,9 +15,9 @@ jobs:
   build-test:
     name: Build & test (Go ${{ matrix.go }})
     runs-on: ubuntu-latest
-    # GOTOOLCHAIN=local stops the go command from auto-downloading the version
-    # named by the `toolchain` line in go.mod. Without it every matrix entry
-    # silently switches to that toolchain and the matrix tests one version.
+    # GOTOOLCHAIN=local pins every matrix entry to the Go version setup-go
+    # installed. Without it the go command may switch to a newer toolchain on
+    # its own, and every entry would then build and test one version.
     env:
       GOTOOLCHAIN: local
     strategy:
