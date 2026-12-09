@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: Copyright (c) 2026 The Eclipse Foundation and pkcs11-go Authors
+SPDX-License-Identifier: MIT
+-->
+
 # Vendored OASIS PKCS #11 headers
 
 The `internal/headers/` directory vendors three header files **verbatim** from
@@ -35,6 +40,38 @@ three `.h` files. If they need updating, replace them with fresh upstream copies
 The MIT license that covers the rest of this repository applies to the original
 Go code and `platform.h`, **not** to the OASIS-copyrighted headers, which remain
 under the OASIS notice above.
+
+## Machine-readable licensing (REUSE)
+
+Every file in this repository declares its copyright holder and SPDX licence
+under the [REUSE specification](https://reuse.software) v3.3; `make reuse` lints
+that, and the REUSE workflow runs it on every push and pull request.
+
+- The licence text for the MIT-licensed files is in `LICENSES/MIT.txt`; the root
+  `LICENSE` stays for readers and for conventions that expect it, but the REUSE
+  tooling reads `LICENSES/` only. The two files hold the same text and
+  `make reuse` fails if they ever diverge — copy `LICENSE` over
+  `LICENSES/MIT.txt` when editing one.
+- The three vendored OASIS headers must stay byte-for-byte verbatim, so they
+  cannot carry SPDX comment headers. They are declared instead in
+  `internal/headers/REUSE.toml`, which is why that file exists next to them.
+- Their terms are recorded as `LicenseRef-OASIS-IPR-Policy` — a local identifier,
+  because the OASIS IPR Policy is a committee policy and not on the SPDX License
+  List. The notice and a pointer to the policy document are in
+  `LICENSES/LicenseRef-OASIS-IPR-Policy.txt`.
+
+The per-file headers credit `pkcs11-go Authors`, while `LICENSE` and
+`LICENSES/MIT.txt` credit `pkcs11-go Contributors`. Both name the same copyright
+holders — the Eclipse Foundation and the individuals who contributed — and the
+difference is only historical: the root file keeps the wording of the initial
+contribution. It has no legal effect; unifying the two is a cosmetic, tree-wide
+change that is deliberately not bundled with feature work.
+
+`reuse` describes who holds what and under which terms; it deliberately does not
+say which files a distributor may ship. Repacking the OASIS headers out of a
+source archive is a downstream decision — see [Optional build against system
+headers](#optional-build-against-system-headers-nss) for the supported way to
+build without them.
 
 ## Optional build against system headers (NSS)
 

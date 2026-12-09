@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: Copyright (c) 2026 The Eclipse Foundation and pkcs11-go Authors
+SPDX-License-Identifier: MIT
+-->
+
 # pkcs11-go
 
 <!-- Badges: every one is drawn by shields.io with style=flat-square, so they share a height, a
@@ -378,6 +383,24 @@ make lint-fix   # auto-fix the mechanically-fixable findings
 Linting compiles cgo, so a C toolchain (`gcc`/`clang`) is required; no HSM is
 needed.
 
+## Licensing hygiene
+
+Every file declares its copyright holder and SPDX licence under the FSFE
+[REUSE][reuse] specification (v3.3). CI runs the same check as:
+
+```bash
+# One-time install:
+pipx install reuse
+
+make reuse      # reuse lint (same as the CI REUSE workflow)
+```
+
+The licence texts are in `LICENSES/`; `LICENSES/MIT.txt` is a verbatim copy of
+the root `LICENSE` (the `make reuse` step fails if they diverge). The three
+vendored OASIS headers stay byte-for-byte verbatim, so they carry no SPDX comment
+header; they are declared in `internal/headers/REUSE.toml` instead. See
+[`NOTICE.md`](./NOTICE.md) for what that means for the OASIS copyright.
+
 ## Security scanning
 
 CI runs [gosec][gosec] (v2) via `.github/workflows/gosec.yml` — a static-analysis
@@ -396,6 +419,7 @@ make gosec   # report issues (same as the CI Security Scan workflow)
 [golangci]: https://golangci-lint.run
 [gosec]: https://github.com/securego/gosec
 [govulncheck]: https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck
+[reuse]: https://reuse.software
 
 ## Testing against a real token
 
