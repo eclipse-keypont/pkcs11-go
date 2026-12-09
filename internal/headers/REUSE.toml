@@ -1,0 +1,17 @@
+version = 1
+
+# REUSE annotations for the vendored OASIS PKCS #11 headers.
+#
+# The three files below must stay byte-for-byte verbatim — NOTICE.md records
+# their SHA-256 digests and `make refresh-headers` overwrites them from the
+# pinned OASIS commit — so they cannot carry SPDX comment headers themselves.
+# They are declared here instead, in the only directory they live in.
+#
+# No `precedence` key: the default, "closest", means platform.h and doc.go keep
+# the MIT headers they carry inline, and this table is only the fallback for the
+# files that have none.
+[[annotations]]
+path = ["pkcs11.h", "pkcs11t.h", "pkcs11f.h"]
+SPDX-FileCopyrightText = "Copyright (c) OASIS Open 2016, 2019, 2024. All Rights Reserved."
+SPDX-License-Identifier = "LicenseRef-OASIS-IPR-Policy"
+SPDX-FileComment = "Vendored verbatim from oasis-tcs/pkcs11 commit 858bfc8b93ded02a40886e2321240b5978e1aa42, published/3-02/. Do not edit."
