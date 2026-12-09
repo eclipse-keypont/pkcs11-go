@@ -1,5 +1,5 @@
 <!--
-SPDX-FileCopyrightText: Copyright (c) 2026 The Eclipse Foundation and pkcs11-go Authors
+SPDX-FileCopyrightText: Copyright (c) 2026 The Eclipse Foundation and pkcs11-go Contributors
 SPDX-License-Identifier: MIT
 -->
 
@@ -34,6 +34,14 @@ independent of the PKCS #11 specification revision the binding targets, which is
   List). `LICENSES/MIT.txt` is a verbatim copy of `LICENSE`, and `make reuse`
   fails if the two drift apart. `make reuse` and a CI REUSE workflow lint it;
   `NOTICE.md` explains the layout and why REUSE does not replace repacking.
+
+### Changed
+
+- All copyright notices use one string, `Copyright (c) 2026 The Eclipse
+  Foundation and pkcs11-go Contributors`. The per-file SPDX headers said
+  "Authors" while `LICENSE` said "Contributors"; both named the same holders, so
+  this is a wording change only and carries no licensing effect. One spelling
+  means an SPDX or REUSE report collects a single holder.
 
 ## [1.4.2] - 2026-12-07
 

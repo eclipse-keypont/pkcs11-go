@@ -2,7 +2,7 @@
  * mock.c — a stand-in PKCS #11 module whose object search never ends, for the
  * test of the bound on p11's FindObjects.
  *
- * SPDX-FileCopyrightText: Copyright (c) 2026 The Eclipse Foundation and pkcs11-go Authors
+ * SPDX-FileCopyrightText: Copyright (c) 2026 The Eclipse Foundation and pkcs11-go Contributors
  * SPDX-License-Identifier: MIT
  *
  * It offers one slot and opens sessions on it. C_FindObjects fills every batch

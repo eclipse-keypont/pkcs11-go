@@ -2,7 +2,7 @@
  * mock.c — a stand-in PKCS #11 module whose C_EncapsulateKey reports an empty
  * ciphertext, for the tests of the binding's checks on a KEM result.
  *
- * SPDX-FileCopyrightText: Copyright (c) 2026 The Eclipse Foundation and pkcs11-go Authors
+ * SPDX-FileCopyrightText: Copyright (c) 2026 The Eclipse Foundation and pkcs11-go Contributors
  * SPDX-License-Identifier: MIT
  *
  * The sizing pass reports an empty ciphertext, or 16 bytes with
