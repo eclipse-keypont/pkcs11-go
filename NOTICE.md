@@ -71,7 +71,8 @@ distinguish.
 say which files a distributor may ship. Repacking the OASIS headers out of a
 source archive is a downstream decision — see [Optional build against system
 headers](#optional-build-against-system-headers-nss) for the supported way to
-build without them.
+build without them, and the [repack recipe](./README.md#if-your-distribution-cannot-ship-the-oasis-headers)
+in the README for the paths to exclude.
 
 ## Optional build against system headers (NSS)
 
@@ -85,9 +86,8 @@ go test  -tags pkcs11_system_headers ./...
 ```
 
 This exists because Debian cannot ship the OASIS headers (see
-<https://github.com/eclipse-keypont/pkcs11-go/issues/64>): its `pkcs11-go`
-packaging can follow what `golang-github-miekg-pkcs11` does and build against
-NSS (Network Security Services, Mozilla's cryptography library),
+<https://github.com/eclipse-keypont/pkcs11-go/issues/64>): a package there can
+build against NSS (Network Security Services, Mozilla's cryptography library),
 <https://github.com/nss-dev/nss>, instead. In
 this mode `internal/headers/platform.h` includes `<pkcs11.h>` with angle
 brackets and leaves the five `CK_*` macros to the system headers, and
