@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 The Eclipse Foundation and pkcs11-go Authors
+# SPDX-License-Identifier: MIT
+#
 name: CI
 
 on:
@@ -47,6 +50,44 @@ jobs:
 
       - name: Unit tests
         run: make test
+
+  # Opt-in build against the PKCS #11 header set installed on the machine (NSS,
+  # Network Security Services, Mozilla's cryptography library) instead of the
+  # vendored OASIS headers — the route Debian packaging takes for the licence
+  # reasons in NOTICE.md and issue #64. NSS evolves independently,
+  # so building and testing this mode on every PR is what keeps the two header
+  # sets from drifting apart unnoticed.
+  system-headers:
+    name: Build & test (system headers, NSS)
+    runs-on: ubuntu-latest
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 'stable'
+
+      # libnss3-dev ships /usr/include/nss/pkcs11.h and nss.pc; pkg-config is
+      # what cryptoki/headers_system.go asks for. NSS's pkcs11.h includes
+      # prtypes.h, and nss.pc also emits -I/usr/include/nspr, which is why a
+      # bare -I/usr/include/nss is not enough.
+      - name: Install NSS headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libnss3-dev pkg-config
+
+      - name: go vet
+        run: make vet-system-headers
+
+      - name: Build
+        run: make build-system-headers
+
+      - name: Unit tests
+        run: make test-system-headers
 
   # Every other architecture the module claims to support. They are cheap: a
   # cgo compile plus a type check, no token, no emulator. The point is to keep

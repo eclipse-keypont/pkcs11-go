@@ -15,7 +15,10 @@
 
 #include <stddef.h>   /* size_t */
 
-#include "platform.h" /* OASIS PKCS #11 headers via the configuration shim */
+/* Included by relative path, not through -I, so that the vendored directory is
+ * not on the header search path: system-header mode then resolves the
+ * angle-bracket <pkcs11.h> from the installed header set. */
+#include "../internal/headers/platform.h" /* OASIS PKCS #11 headers via the configuration shim */
 
 /*
  * ckModule bundles everything resolved for one loaded PKCS #11 module: the

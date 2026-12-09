@@ -16,8 +16,10 @@ OASIS        := https://raw.githubusercontent.com/oasis-tcs/pkcs11/$(OASIS_COMMI
 HEADER_DIR   := internal/headers
 CHANGELOG    := CHANGELOG.md
 
-.PHONY: all headers refresh-headers generate build vet test integration integration-v32 \
-        lint lint-fix gosec govulncheck clean-headers version next release
+.PHONY: all headers refresh-headers generate build build-system-headers vet \
+        vet-system-headers test test-system-headers \
+        integration integration-v32 lint lint-fix gosec govulncheck clean-headers \
+        reuse version next release
 
 all: headers generate build test
 
@@ -73,6 +75,22 @@ generate:
 # ── Build ────────────────────────────────────────────────────────────────────
 build:
 	go build ./...
+
+# ── System-header mode ───────────────────────────────────────────────────────
+# Compiles against the PKCS #11 header set installed on the machine (NSS,
+# Network Security Services, Mozilla's cryptography library, on Debian) via
+# pkg-config: nss, instead of the vendored OASIS headers. This is
+# the route Debian packaging takes for the licence reasons in NOTICE.md; it is
+# opt-in and both modes are built in CI so the two header sets cannot drift
+# apart unnoticed.
+build-system-headers:
+	go build -tags pkcs11_system_headers ./...
+
+vet-system-headers:
+	go vet -tags pkcs11_system_headers ./...
+
+test-system-headers:
+	go test -tags pkcs11_system_headers ./...
 
 # ── Vet ──────────────────────────────────────────────────────────────────────
 vet:
@@ -133,6 +151,27 @@ GOSEC ?= gosec
 gosec:
 	$(call require,$(GOSEC),go install github.com/securego/gosec/v2/cmd/gosec@71577268350e1e0f2f1491de1ef53f1227b43c1f)
 	$(GOSEC) -exclude-generated ./...
+
+# ── REUSE compliance ─────────────────────────────────────────────────────────
+# Every file declares its copyright holder and SPDX licence under the FSFE REUSE
+# specification v3.3 (https://reuse.software) — the same check as the CI REUSE
+# workflow. The licence texts live in LICENSES/. The three vendored OASIS headers
+# must stay byte-for-byte verbatim (see NOTICE.md), so they cannot carry comment
+# headers and are declared in internal/headers/REUSE.toml instead.
+#
+# Install the linter:
+#   pipx install reuse
+REUSE ?= reuse
+
+reuse:
+	$(call require,$(REUSE),pipx install reuse)
+	@cmp -s LICENSE LICENSES/MIT.txt || { \
+	    echo "LICENSES/MIT.txt has drifted from LICENSE."; \
+	    echo "REUSE reads LICENSES/, humans and other tooling read LICENSE:"; \
+	    echo "  cp LICENSE LICENSES/MIT.txt"; \
+	    exit 1; \
+	}
+	$(REUSE) lint
 
 # ── Tests ────────────────────────────────────────────────────────────────────
 test:

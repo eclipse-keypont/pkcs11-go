@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 The Eclipse Foundation and pkcs11-go Authors
+# SPDX-License-Identifier: MIT
+#
+name: REUSE
+
+# Every file declares its copyright holder and SPDX licence under the FSFE REUSE
+# specification v3.3 (https://reuse.software); `reuse lint` fails if one does
+# not. The three vendored OASIS headers must stay byte-for-byte verbatim, so they
+# carry no comment header and are declared in internal/headers/REUSE.toml.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  reuse:
+    name: reuse lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # pipx is preinstalled on the ubuntu-latest image. Installing the tool from
+      # PyPI at its latest release keeps this workflow free of a third-party
+      # action that would have to be pinned by SHA and bumped by hand.
+      - name: Install reuse
+        run: pipx install reuse
+
+      - name: reuse lint
+        run: make reuse

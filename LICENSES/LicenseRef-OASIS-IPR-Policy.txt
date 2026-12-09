@@ -1,0 +1,25 @@
+LicenseRef-OASIS-IPR-Policy
+===========================
+
+This is not a license on the SPDX License List. It is the identifier this
+project uses for the three PKCS #11 C headers vendored verbatim under
+internal/headers/ (pkcs11.h, pkcs11t.h, pkcs11f.h), which are published by the
+OASIS PKCS #11 Technical Committee and distributed under the OASIS IPR Policy.
+Their licensing is declared in internal/headers/REUSE.toml; see the
+repository-root NOTICE.md for provenance and integrity digests.
+
+Each of those files carries the notice below, unmodified:
+
+    Copyright (c) OASIS Open 2016, 2019, 2024. All Rights Reserved.
+    Distributed under the terms of the OASIS IPR Policy,
+    [http://www.oasis-open.org/policies-guidelines/ipr], AS-IS, WITHOUT ANY
+    IMPLIED OR EXPRESS WARRANTY; there is no warranty of MERCHANTABILITY, FITNESS
+    FOR A PARTICULAR PURPOSE or NONINFRINGEMENT of the rights of others.
+
+The policy document itself is the authoritative statement of the terms:
+
+    https://www.oasis-open.org/policies-guidelines/ipr
+
+It is not reproduced here: it is a committee policy, not an SPDX license text,
+and it can be revised by OASIS. This file exists so that REUSE tooling can
+resolve the identifier to a recorded notice instead of an unknown licence.

@@ -14,6 +14,27 @@ Versions here describe the Go API of the `cryptoki` and `p11` packages. They are
 independent of the PKCS #11 specification revision the binding targets, which is
 [OASIS PKCS #11 v3.2](https://docs.oasis-open.org/pkcs11/pkcs11-spec/v3.2/pkcs11-spec-v3.2.html).
 
+## [Unreleased]
+
+### Added
+
+- Opt-in `pkcs11_system_headers` build tag: compiles the cgo binding against
+  the PKCS #11 headers installed on the build machine (NSS, Network Security
+  Services, Mozilla's cryptography library, via `pkg-config: nss`, which also
+  brings in the NSPR include directory) instead of the vendored OASIS ones. Intended for distributions that cannot ship the OASIS files — Debian
+  packaging, see #64 — and built and tested by CI next to the default mode.
+  `make build-system-headers`, `make vet-system-headers` and
+  `make test-system-headers` wrap the tagged commands. The default build is
+  unchanged; `NOTICE.md` records the NSS/MPL-2.0 and RSA notices.
+- REUSE 3.3 compliance: every file declares `SPDX-FileCopyrightText` and
+  `SPDX-License-Identifier`, the licence texts live in `LICENSES/`, and the three
+  vendored OASIS headers — which must stay byte-for-byte verbatim — are declared
+  in `internal/headers/REUSE.toml` under the local identifier
+  `LicenseRef-OASIS-IPR-Policy` (the OASIS IPR Policy is not on the SPDX License
+  List). `LICENSES/MIT.txt` is a verbatim copy of `LICENSE`, and `make reuse`
+  fails if the two drift apart. `make reuse` and a CI REUSE workflow lint it;
+  `NOTICE.md` explains the layout and why REUSE does not replace repacking.
+
 ## [1.4.2] - 2026-12-07
 
 ### Fixed
