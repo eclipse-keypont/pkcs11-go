@@ -60,6 +60,17 @@ independent of the PKCS #11 specification revision the binding targets, which is
   this is a wording change only and carries no licensing effect. One spelling
   means an SPDX or REUSE report collects a single holder.
 
+## [1.4.3] - 2026-12-09
+
+### Changed
+
+- `go.mod` no longer carries a `toolchain` directive. It named go1.27.4, so
+  every consumer's go command offered — or, where `GOTOOLCHAIN` allowed it,
+  silently performed — a toolchain switch while building this module, even
+  though the `go` directive's floor is 1.21.0 and the binding builds on it. The
+  Go version this project's own CI uses is still pinned in `.go-version`, which
+  the workflows now read instead of `go.mod`.
+
 ## [1.4.2] - 2026-12-07
 
 ### Fixed
@@ -666,6 +677,7 @@ specification and its C headers, with no code copied from existing bindings.
 [Unreleased]: https://github.com/eclipse-keypont/pkcs11-go/compare/v1.5.1...HEAD
 [1.5.1]: https://github.com/eclipse-keypont/pkcs11-go/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/eclipse-keypont/pkcs11-go/compare/v1.4.2...v1.5.0
+[1.4.3]: https://github.com/eclipse-keypont/pkcs11-go/compare/v1.4.2...v1.4.3
 [1.4.2]: https://github.com/eclipse-keypont/pkcs11-go/compare/v1.4.1...v1.4.2
 [1.4.1]: https://github.com/eclipse-keypont/pkcs11-go/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/eclipse-keypont/pkcs11-go/compare/v1.3.0...v1.4.0
