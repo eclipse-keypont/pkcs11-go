@@ -14,7 +14,7 @@ Versions here describe the Go API of the `cryptoki` and `p11` packages. They are
 independent of the PKCS #11 specification revision the binding targets, which is
 [OASIS PKCS #11 v3.2](https://docs.oasis-open.org/pkcs11/pkcs11-spec/v3.2/pkcs11-spec-v3.2.html).
 
-## [Unreleased]
+## [1.5.0] - 2026-12-09
 
 ### Added
 
@@ -34,6 +34,12 @@ independent of the PKCS #11 specification revision the binding targets, which is
   List). `LICENSES/MIT.txt` is a verbatim copy of `LICENSE`, and `make reuse`
   fails if the two drift apart. `make reuse` and a CI REUSE workflow lint it;
   `NOTICE.md` explains the layout and why REUSE does not replace repacking.
+- Repack recipe for distributions that cannot ship the OASIS headers: the three
+  directory-qualified paths to exclude, a `Files-Excluded` header and the
+  `GOFLAGS=-tags=pkcs11_system_headers` line for a Debian package, the
+  `libnss3-dev` / `pkg-config` build dependencies, and the caveat that repacking
+  needs the source archive rather than the module proxy zip. `NOTICE.md` links to
+  it from its REUSE section; the recipe lives under Packaging in the README.
 
 ### Changed
 
@@ -646,7 +652,8 @@ specification and its C headers, with no code copied from existing bindings.
   and IPR policy for the three headers vendored verbatim under
   `internal/headers/`.
 
-[Unreleased]: https://github.com/eclipse-keypont/pkcs11-go/compare/v1.4.2...HEAD
+[Unreleased]: https://github.com/eclipse-keypont/pkcs11-go/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/eclipse-keypont/pkcs11-go/compare/v1.4.2...v1.5.0
 [1.4.2]: https://github.com/eclipse-keypont/pkcs11-go/compare/v1.4.1...v1.4.2
 [1.4.1]: https://github.com/eclipse-keypont/pkcs11-go/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/eclipse-keypont/pkcs11-go/compare/v1.3.0...v1.4.0
