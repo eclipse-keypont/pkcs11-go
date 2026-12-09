@@ -14,6 +14,17 @@ Versions here describe the Go API of the `cryptoki` and `p11` packages. They are
 independent of the PKCS #11 specification revision the binding targets, which is
 [OASIS PKCS #11 v3.2](https://docs.oasis-open.org/pkcs11/pkcs11-spec/v3.2/pkcs11-spec-v3.2.html).
 
+## [Unreleased]
+
+### Changed
+
+- `go.mod` no longer carries a `toolchain` directive. It named go1.27.4, so
+  every consumer's go command offered — or, where `GOTOOLCHAIN` allowed it,
+  silently performed — a toolchain switch while building this module, even
+  though the `go` directive's floor is 1.21.0 and the binding builds on it. The
+  Go version this project's own CI uses is still pinned in `.go-version`, which
+  the workflows now read instead of `go.mod`.
+
 ## [1.5.0] - 2026-12-09
 
 ### Added
