@@ -16,7 +16,8 @@ import "C"
 //
 //	go build -tags pkcs11_system_headers ./...
 //
-// pkg-config, not a bare -I/usr/include/nss: NSS's pkcs11.h includes prtypes.h,
+// pkg-config, not a bare -I/usr/include/nss: NSS (Network Security Services,
+// Mozilla's cryptography library) ships a pkcs11.h that includes prtypes.h,
 // so the compiler also needs the NSPR include directory, and the nss .pc file
 // provides both (-I/usr/include/nss -I/usr/include/nspr on Debian). The define
 // is what internal/headers/platform.h keys on to include <pkcs11.h> with angle

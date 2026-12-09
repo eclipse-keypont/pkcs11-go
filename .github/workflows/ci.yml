@@ -48,9 +48,10 @@ jobs:
       - name: Unit tests
         run: make test
 
-  # Opt-in build against the PKCS #11 header set installed on the machine (NSS)
-  # instead of the vendored OASIS headers — the route Debian packaging takes for
-  # the licence reasons in NOTICE.md and issue #64. NSS evolves independently,
+  # Opt-in build against the PKCS #11 header set installed on the machine (NSS,
+  # Network Security Services, Mozilla's cryptography library) instead of the
+  # vendored OASIS headers — the route Debian packaging takes for the licence
+  # reasons in NOTICE.md and issue #64. NSS evolves independently,
   # so building and testing this mode on every PR is what keeps the two header
   # sets from drifting apart unnoticed.
   system-headers:

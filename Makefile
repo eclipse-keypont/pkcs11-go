@@ -77,8 +77,9 @@ build:
 	go build ./...
 
 # ── System-header mode ───────────────────────────────────────────────────────
-# Compiles against the PKCS #11 header set installed on the machine (NSS on
-# Debian, via pkg-config: nss) instead of the vendored OASIS headers. This is
+# Compiles against the PKCS #11 header set installed on the machine (NSS,
+# Network Security Services, Mozilla's cryptography library, on Debian) via
+# pkg-config: nss, instead of the vendored OASIS headers. This is
 # the route Debian packaging takes for the licence reasons in NOTICE.md; it is
 # opt-in and both modes are built in CI so the two header sets cannot drift
 # apart unnoticed.

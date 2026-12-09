@@ -19,9 +19,9 @@ independent of the PKCS #11 specification revision the binding targets, which is
 ### Added
 
 - Opt-in `pkcs11_system_headers` build tag: compiles the cgo binding against
-  the PKCS #11 headers installed on the build machine (`pkg-config: nss`, so
-  NSS's headers and the NSPR include directory) instead of the vendored OASIS
-  ones. Intended for distributions that cannot ship the OASIS files — Debian
+  the PKCS #11 headers installed on the build machine (NSS, Network Security
+  Services, Mozilla's cryptography library, via `pkg-config: nss`, which also
+  brings in the NSPR include directory) instead of the vendored OASIS ones. Intended for distributions that cannot ship the OASIS files — Debian
   packaging, see #64 — and built and tested by CI next to the default mode.
   `make build-system-headers`, `make vet-system-headers` and
   `make test-system-headers` wrap the tagged commands. The default build is

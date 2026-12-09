@@ -246,8 +246,9 @@ The full OASIS copyright notice and IPR policy statement for these headers is in
 
 The vendored set is the default and the only one this repository distributes.
 An opt-in build tag, `pkcs11_system_headers`, compiles against the PKCS #11
-headers already installed on the build machine (NSS on Debian, via
-`pkg-config`) for distributions that cannot ship the OASIS files:
+headers already installed on the build machine (NSS, Network Security Services,
+Mozilla's cryptography library, on Debian, via `pkg-config`) for distributions
+that cannot ship the OASIS files:
 
 ```bash
 make build-system-headers   # go build -tags pkcs11_system_headers ./...

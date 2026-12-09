@@ -50,7 +50,8 @@ go test  -tags pkcs11_system_headers ./...
 This exists because Debian cannot ship the OASIS headers (see
 <https://github.com/eclipse-keypont/pkcs11-go/issues/64>): its `pkcs11-go`
 packaging can follow what `golang-github-miekg-pkcs11` does and build against
-NSS (Network Security Services, Mozilla's cryptography library) instead. In
+NSS (Network Security Services, Mozilla's cryptography library),
+<https://github.com/nss-dev/nss>, instead. In
 this mode `internal/headers/platform.h` includes `<pkcs11.h>` with angle
 brackets and leaves the five `CK_*` macros to the system headers, and
 `cryptoki/headers_system.go` adds `pkg-config: nss` so the NSPR include

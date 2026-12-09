@@ -17,7 +17,8 @@
  *
  * System-header mode (build tag pkcs11_system_headers, -DPKCS11_USE_SYSTEM_HEADERS)
  * pulls in the PKCS #11 headers installed on the machine instead of the vendored
- * OASIS ones — NSS's on Debian and its derivatives. Those header sets define the
+ * OASIS ones — NSS (Network Security Services, Mozilla's cryptography library)
+ * on Debian and its derivatives. Those header sets define the
  * five macros themselves, so this file must not define them again (a differing
  * redefinition is a warning, and some sets define the pointers with a calling
  * convention we would otherwise override). Only NULL_PTR stays unconditional:
