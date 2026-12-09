@@ -326,9 +326,11 @@ that matter:
 - **Build requirements.** A C compiler (`gcc`/`clang`) and `CGO_ENABLED=1`. The
   three OASIS headers are vendored under `internal/headers/`, so a build needs no
   network access, and SoftHSM is needed only for the integration tests.
-- **Go version.** The `go` directive in `go.mod` is the floor. The `toolchain`
-  line names the version this project's CI uses; a hermetic or offline build
-  should set `GOTOOLCHAIN=local` so the go command does not try to download it.
+- **Go version.** The `go` directive in `go.mod` is the floor, and `go.mod`
+  carries no `toolchain` directive, so nothing in the module forces a version on
+  a consumer. The version this project's CI uses is pinned in `.go-version`, and
+  the workflows read it from there. A hermetic or offline build should set
+  `GOTOOLCHAIN=local` so the go command never switches toolchain on its own.
 - **Generated files are committed.** `cryptoki/zconst.go`, `zerror.go` and
   `zattr.go` are checked in, so `make build` and `go build` never run the
   generator and never need `curl`.
