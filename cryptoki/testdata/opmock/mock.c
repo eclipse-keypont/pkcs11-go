@@ -2,7 +2,7 @@
  * mock.c — a stand-in PKCS #11 module for the tests of an operation the
  * binding gives up on part-way (outOp).
  *
- * SPDX-FileCopyrightText: Copyright (c) 2026 The Eclipse Foundation and pkcs11-go Authors
+ * SPDX-FileCopyrightText: Copyright (c) 2026 The Eclipse Foundation and pkcs11-go Contributors
  * SPDX-License-Identifier: MIT
  *
  * C_EncryptInit starts an encryption and answers CKR_OPERATION_ACTIVE while

@@ -1,5 +1,5 @@
 <!--
-SPDX-FileCopyrightText: Copyright (c) 2026 The Eclipse Foundation and pkcs11-go Authors
+SPDX-FileCopyrightText: Copyright (c) 2026 The Eclipse Foundation and pkcs11-go Contributors
 SPDX-License-Identifier: MIT
 -->
 
@@ -18,7 +18,7 @@ Upstream source: <https://github.com/oasis-tcs/pkcs11>
 Specification:   <https://docs.oasis-open.org/pkcs11/pkcs11-spec/v3.2/pkcs11-spec-v3.2.html>
 
 `internal/headers/platform.h` is **not** an OASIS file. It is original work
-(Copyright © 2026 The Eclipse Foundation and pkcs11-go Authors, MIT) that supplies the five
+(Copyright © 2026 The Eclipse Foundation and pkcs11-go Contributors, MIT) that supplies the five
 platform-configuration macros the OASIS headers require callers to define, per
 the documentation block at the top of `pkcs11.h`.
 
@@ -60,12 +60,12 @@ that, and the REUSE workflow runs it on every push and pull request.
   List. The notice and a pointer to the policy document are in
   `LICENSES/LicenseRef-OASIS-IPR-Policy.txt`.
 
-The per-file headers credit `pkcs11-go Authors`, while `LICENSE` and
-`LICENSES/MIT.txt` credit `pkcs11-go Contributors`. Both name the same copyright
-holders — the Eclipse Foundation and the individuals who contributed — and the
-difference is only historical: the root file keeps the wording of the initial
-contribution. It has no legal effect; unifying the two is a cosmetic, tree-wide
-change that is deliberately not bundled with feature work.
+Every copyright notice in the tree uses one string — `Copyright (c) 2026 The
+Eclipse Foundation and pkcs11-go Contributors` — so an SPDX or REUSE report
+collects a single holder rather than several spellings of it. "Contributors" is
+the umbrella term on purpose: the notice covers the original Eclipse Keypont
+work and later contributions from outside it, which copyright does not
+distinguish.
 
 `reuse` describes who holds what and under which terms; it deliberately does not
 say which files a distributor may ship. Repacking the OASIS headers out of a
