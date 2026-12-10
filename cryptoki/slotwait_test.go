@@ -5,12 +5,11 @@ package cryptoki
 
 import (
 	"errors"
-	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"testing"
 	"time"
+
+	"github.com/eclipse-keypont/pkcs11-go/internal/mockmodule"
 )
 
 // compileTestModule compiles the C source src (relative to this package) into
@@ -18,31 +17,7 @@ import (
 // absolute path. It skips the test where no C compiler is available.
 func compileTestModule(t *testing.T, src string, defines ...string) string {
 	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("the test module is built with a Unix-style toolchain")
-	}
-	cc := os.Getenv("CC")
-	if cc == "" {
-		cc = "cc"
-	}
-	if _, err := exec.LookPath(cc); err != nil {
-		t.Skipf("no C compiler to build the test module: %v", err)
-	}
-	headers, err := filepath.Abs(filepath.Join("..", "internal", "headers"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	out := filepath.Join(t.TempDir(), "module.so")
-	// #nosec G204 -- the compiler and its arguments are fixed test inputs.
-	args := []string{"-shared", "-fPIC", "-I", headers, "-o", out}
-	for _, d := range defines {
-		args = append(args, "-D"+d)
-	}
-	cmd := exec.Command(cc, append(args, src, "-lpthread")...)
-	if b, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("building test module: %v\n%s", err, b)
-	}
-	return out
+	return mockmodule.Build(t, filepath.Join("..", "internal", "headers"), src, defines, "-lpthread")
 }
 
 // TestFinalizeWakesBlockingWait checks that Finalize, the specification's way

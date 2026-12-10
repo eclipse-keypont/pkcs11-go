@@ -5,11 +5,10 @@ package cryptoki
 
 import (
 	"errors"
-	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"testing"
+
+	"github.com/eclipse-keypont/pkcs11-go/internal/mockmodule"
 )
 
 // buildMockModule compiles testdata/ifacemock/mock.c into a shared object
@@ -17,31 +16,8 @@ import (
 // the test where no C compiler is available.
 func buildMockModule(t *testing.T, defines ...string) string {
 	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("the mock module is built with a Unix-style toolchain")
-	}
-	cc := os.Getenv("CC")
-	if cc == "" {
-		cc = "cc"
-	}
-	if _, err := exec.LookPath(cc); err != nil {
-		t.Skipf("no C compiler to build the mock module: %v", err)
-	}
-	headers, err := filepath.Abs(filepath.Join("..", "internal", "headers"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	out := filepath.Join(t.TempDir(), "mock.so")
-	args := []string{"-shared", "-fPIC", "-I", headers, "-o", out}
-	for _, d := range defines {
-		args = append(args, "-D"+d)
-	}
-	args = append(args, filepath.Join("testdata", "ifacemock", "mock.c"))
-	// #nosec G204 -- the compiler and its arguments are fixed test inputs.
-	if b, err := exec.Command(cc, args...).CombinedOutput(); err != nil {
-		t.Fatalf("building mock module: %v\n%s", err, b)
-	}
-	return out
+	return mockmodule.Build(t, filepath.Join("..", "internal", "headers"),
+		filepath.Join("testdata", "ifacemock", "mock.c"), defines)
 }
 
 // TestInterfaceNegotiation checks that the binding finds a module's PKCS #11

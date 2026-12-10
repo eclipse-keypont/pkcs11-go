@@ -4,38 +4,18 @@
 package p11
 
 import (
-	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"testing"
+
+	"github.com/eclipse-keypont/pkcs11-go/internal/mockmodule"
 )
 
 // TestFindObjectsBounded checks that FindObjects stops, with an error, once
 // more than maxFoundObjects objects have come back, against a module whose
 // search never returns the empty batch that ends it.
 func TestFindObjectsBounded(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the mock module is built with a Unix-style toolchain")
-	}
-	cc := os.Getenv("CC")
-	if cc == "" {
-		cc = "cc"
-	}
-	if _, err := exec.LookPath(cc); err != nil {
-		t.Skipf("no C compiler to build the mock module: %v", err)
-	}
-	headers, err := filepath.Abs(filepath.Join("..", "internal", "headers"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	lib := filepath.Join(t.TempDir(), "mock.so")
-	// #nosec G204 -- the compiler and its arguments are fixed test inputs.
-	cmd := exec.Command(cc, "-shared", "-fPIC", "-I", headers, "-o", lib,
-		filepath.Join("testdata", "findmock", "mock.c"))
-	if b, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("building mock module: %v\n%s", err, b)
-	}
+	lib := mockmodule.Build(t, filepath.Join("..", "internal", "headers"),
+		filepath.Join("testdata", "findmock", "mock.c"), nil)
 
 	mod, err := OpenModule(lib)
 	if err != nil {
