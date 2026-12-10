@@ -92,7 +92,8 @@ var aliasPairs = [][2]string{
 	{"CKM_SHA3_512_KEY_DERIVATION", "CKM_SHA3_512_KEY_DERIVE"},
 	{"CKM_SHAKE_128_KEY_DERIVATION", "CKM_SHAKE_128_KEY_DERIVE"},
 	{"CKM_SHAKE_256_KEY_DERIVATION", "CKM_SHAKE_256_KEY_DERIVE"},
-	{"CKM_DSA_PROBABILISTIC_PARAMETER_GEN", "CKM_DSA_PROBABLISTIC_PARAMETER_GEN"},
+	// The misspelling is the macro name the headers actually define.
+	{"CKM_DSA_PROBABILISTIC_PARAMETER_GEN", "CKM_DSA_PROBABLISTIC_PARAMETER_GEN"}, //nolint:misspell // header spelling
 }
 
 // hiddenAttributeAliases are the names in aliasPairs that must not become the
