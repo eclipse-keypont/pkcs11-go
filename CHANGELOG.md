@@ -14,6 +14,40 @@ Versions here describe the Go API of the `cryptoki` and `p11` packages. They are
 independent of the PKCS #11 specification revision the binding targets, which is
 [OASIS PKCS #11 v3.2](https://docs.oasis-open.org/pkcs11/pkcs11-spec/v3.2/pkcs11-spec-v3.2.html).
 
+## [Unreleased]
+
+### Fixed
+
+- `cmd/genconst` can now regenerate `zconst.go`, `zerror.go` and `zattr.go`
+  from NSS's `pkcs11t.h`, as Debian must do after removing the OASIS headers
+  (#64). NSS defines the platform macros `CK_PTR` (`*`) and `CK_NULL_PTR` in
+  that header; `CK_PTR` was copied into the Go const block and generation
+  failed with `expected '==', found '='`. Both are now skipped, so the generated
+  API matches whichever header set it is generated from, and a value that is
+  not a constant expression is reported by macro name. Output from the vendored
+  OASIS headers is unchanged.
+- The tests' C mock modules now build when the vendored OASIS headers have been
+  repacked out: they used `-I internal/headers` only and found no `pkcs11.h`.
+  The compile helper, previously copied three times, is now
+  `internal/mockmodule`, which falls back to `pkg-config --cflags nss` and
+  system-header mode when the vendored `pkcs11.h` is absent.
+
+### Changed
+
+- The README's recipe for distributions that cannot ship the OASIS headers now
+  describes what Debian's build needs and what has been checked against it:
+  deleting the build-tag line instead of passing `-tags` (packages that depend
+  on this one cannot pass it), regenerating the `z*.go` files from NSS's
+  `pkcs11t.h`, and listing `libnss3-dev` and `pkg-config` as dependencies of
+  the package that ships the Go source.
+
+### Added
+
+- `make repack-check` replays that recipe in a scratch copy: OASIS headers and
+  generated files removed, build tag dropped, constants regenerated from the
+  system `pkcs11t.h`, then vet, build and test. CI runs it in a `debian:sid`
+  container on every pull request.
+
 ## [1.5.1] - 2026-12-09
 
 ### Changed

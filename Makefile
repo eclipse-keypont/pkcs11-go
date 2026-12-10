@@ -17,7 +17,7 @@ HEADER_DIR   := internal/headers
 CHANGELOG    := CHANGELOG.md
 
 .PHONY: all headers refresh-headers generate build build-system-headers vet \
-        vet-system-headers test test-system-headers \
+        vet-system-headers test test-system-headers repack-check \
         integration integration-v32 lint lint-fix gosec govulncheck clean-headers \
         reuse version next release
 
@@ -91,6 +91,32 @@ vet-system-headers:
 
 test-system-headers:
 	go test -tags pkcs11_system_headers ./...
+
+# ── Repack check ─────────────────────────────────────────────────────────────
+# Replays, in a scratch copy of the working tree, what a distribution that
+# cannot ship the OASIS headers does (Debian, issue #64): delete the three OASIS
+# headers and the generated z*.go files, make headers_system.go unconditional
+# (no build tag, since reverse dependencies cannot pass one), regenerate the
+# z*.go files from the system pkcs11t.h, then vet, build and test. Needs
+# libnss3-dev and pkg-config. The copy is left in a fresh mktemp directory,
+# whose path is printed. CI runs this in a debian:sid container.
+repack-check:
+	@set -e; \
+	dir=$$(mktemp -d); \
+	echo "repack-check: working in $$dir"; \
+	tar --exclude=.git -cf - . | tar -xf - -C "$$dir"; \
+	cd "$$dir"; \
+	rm -f $(HEADER_DIR)/pkcs11.h $(HEADER_DIR)/pkcs11f.h $(HEADER_DIR)/pkcs11t.h \
+	      $(HEADER_DIR)/REUSE.toml LICENSES/LicenseRef-OASIS-IPR-Policy.txt \
+	      cryptoki/zconst.go cryptoki/zerror.go cryptoki/zattr.go; \
+	grep -v '^//go:build pkcs11_system_headers$$' cryptoki/headers_system.go > headers_system.go.tmp; \
+	mv headers_system.go.tmp cryptoki/headers_system.go; \
+	ln -s "$$(pkg-config --variable=includedir nss)/pkcs11t.h" $(HEADER_DIR)/pkcs11t.h; \
+	echo "repack-check: regenerating from $$(readlink $(HEADER_DIR)/pkcs11t.h)"; \
+	go generate ./cryptoki/; \
+	go vet ./...; \
+	go build ./...; \
+	go test ./...
 
 # ── Vet ──────────────────────────────────────────────────────────────────────
 vet:

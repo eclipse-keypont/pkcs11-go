@@ -20,6 +20,7 @@ import (
 	"flag"
 	"fmt"
 	"go/format"
+	"go/parser"
 	"log"
 	"os"
 	"regexp"
@@ -54,6 +55,17 @@ var valueRE = regexp.MustCompile("^[0-9A-Za-z_()|&^~+*/<> \t-]+$")
 // call. The only call form the header legitimately produces is the all-ones
 // word "^uint(0)"; every other call is rejected (M-P1).
 var callRE = regexp.MustCompile(`[0-9A-Za-z_]\s*\(`)
+
+// platformMacros are CK-prefixed object-like macros that some header sets
+// define in pkcs11t.h but that are C platform glue rather than PKCS #11
+// constants. NSS's pkcs11t.h, for example, defines CK_PTR as "*" and
+// CK_NULL_PTR as "0"; the vendored OASIS headers leave both to the consumer
+// (see internal/headers/platform.h). Skipping them keeps the generated Go API
+// identical whichever header set it is generated from.
+var platformMacros = map[string]bool{
+	"CK_PTR":      true,
+	"CK_NULL_PTR": true,
+}
 
 func main() {
 	var headerPath, outPath, errPath, attrPath, pkg string
@@ -121,6 +133,9 @@ func parse(path string) ([]define, error) {
 		if m == nil {
 			continue
 		}
+		if platformMacros[m[1]] {
+			continue
+		}
 		value := translate(m[1], m[2])
 		if err := validateValue(m[1], value); err != nil {
 			return nil, fmt.Errorf("%s: %w", m[1], err)
@@ -152,6 +167,12 @@ func validateValue(name, v string) error {
 	}
 	if v != "^uint(0)" && callRE.MatchString(v) {
 		return fmt.Errorf("%s: value %q contains a function call", name, v)
+	}
+	// The character allowlist admits operator-only values such as "*", which
+	// are not expressions and would otherwise surface as an opaque gofmt error
+	// pointing at a line of the generated file.
+	if _, err := parser.ParseExpr(v); err != nil {
+		return fmt.Errorf("%s: value %q is not a constant expression", name, v)
 	}
 	return nil
 }
