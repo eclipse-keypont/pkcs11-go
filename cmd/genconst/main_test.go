@@ -94,6 +94,51 @@ func TestParseAcceptsCleanHeader(t *testing.T) {
 	}
 }
 
+// TestParseSkipsPlatformMacros checks that a header set which defines the C
+// platform glue in pkcs11t.h itself, as NSS does, still generates valid Go:
+// CK_PTR ("*") once reached gofmt and failed with "expected '==', found '='".
+func TestParseSkipsPlatformMacros(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "pkcs11t.h")
+	body := strings.Join([]string{
+		"#define CK_TRUE 1",
+		"#define CK_FALSE 0",
+		"#define CK_PTR *",
+		"#define CK_NULL_PTR 0",
+		"#define CK_CALLBACK_FUNCTION(rtype, func) rtype(PR_CALLBACK *func)",
+		"#define CKM_AES_CBC 0x00001082UL",
+		"",
+	}, "\n")
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	defs, err := parse(path)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	for _, d := range defs {
+		if d.name == "CK_PTR" || d.name == "CK_NULL_PTR" || strings.HasPrefix(d.name, "CK_CALLBACK") {
+			t.Errorf("parse kept platform macro %s = %q", d.name, d.value)
+		}
+	}
+	if len(defs) != 3 {
+		t.Fatalf("parsed %d defines, want 3", len(defs))
+	}
+	if _, err := render("cryptoki", path, defs); err != nil {
+		t.Fatalf("render: %v", err)
+	}
+}
+
+// TestValidateValueRejectsNonExpression checks that a value made only of
+// allowed characters but not forming an expression is reported by name.
+func TestValidateValueRejectsNonExpression(t *testing.T) {
+	for _, v := range []string{"*", "|", "( )", "0x1 |"} {
+		if err := validateValue("CKX_TEST", v); err == nil {
+			t.Errorf("validateValue(%q) = nil, want error", v)
+		}
+	}
+}
+
 // TestRenderErrorsOnlyCKR checks the error table includes only CKR_ names.
 func TestRenderErrorsOnlyCKR(t *testing.T) {
 	defs := []define{

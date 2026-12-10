@@ -14,6 +14,19 @@ Versions here describe the Go API of the `cryptoki` and `p11` packages. They are
 independent of the PKCS #11 specification revision the binding targets, which is
 [OASIS PKCS #11 v3.2](https://docs.oasis-open.org/pkcs11/pkcs11-spec/v3.2/pkcs11-spec-v3.2.html).
 
+## [Unreleased]
+
+### Fixed
+
+- `cmd/genconst` can now regenerate `zconst.go`, `zerror.go` and `zattr.go`
+  from NSS's `pkcs11t.h`, as Debian must do after removing the OASIS headers
+  (#64). NSS defines the platform macros `CK_PTR` (`*`) and `CK_NULL_PTR` in
+  that header; `CK_PTR` was copied into the Go const block and generation
+  failed with `expected '==', found '='`. Both are now skipped, so the generated
+  API matches whichever header set it is generated from, and a value that is
+  not a constant expression is reported by macro name. Output from the vendored
+  OASIS headers is unchanged.
+
 ## [1.5.1] - 2026-12-09
 
 ### Changed
