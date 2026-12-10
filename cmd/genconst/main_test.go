@@ -129,6 +129,86 @@ func TestParseSkipsPlatformMacros(t *testing.T) {
 	}
 }
 
+// TestParseAddsAliasSpellings checks that a header set using one spelling of a
+// renamed macro still yields both spellings, so the generated API does not
+// depend on which header set was used, and that NSS-only internals are dropped.
+func TestParseAddsAliasSpellings(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "pkcs11t.h")
+	body := strings.Join([]string{
+		"#define CKA_PKCS_TRUST_SERVER_AUTH 0x0000062cUL",
+		"#define CKF_MULTI_MESSAGE 0x00000020UL",
+		"#define CKK_INVALID_KEY_TYPE 0xffffffffUL",
+		"#define CK_PKCS5_PBKD2_PARAMS_PTR_BOUNDARY 8192",
+		"",
+	}, "\n")
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	defs, err := parse(path)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	got := map[string]string{}
+	for _, d := range defs {
+		got[d.name] = d.value
+	}
+	if got["CKA_TRUST_SERVER_AUTH"] != "CKA_PKCS_TRUST_SERVER_AUTH" {
+		t.Errorf("CKA_TRUST_SERVER_AUTH = %q, want alias of the NSS spelling", got["CKA_TRUST_SERVER_AUTH"])
+	}
+	if got["CKF_MULTI_MESSGE"] != "CKF_MULTI_MESSAGE" {
+		t.Errorf("CKF_MULTI_MESSGE = %q, want alias of CKF_MULTI_MESSAGE", got["CKF_MULTI_MESSGE"])
+	}
+	for _, foreign := range []string{"CKK_INVALID_KEY_TYPE", "CK_PKCS5_PBKD2_PARAMS_PTR_BOUNDARY"} {
+		if _, ok := got[foreign]; ok {
+			t.Errorf("parse kept non-PKCS #11 macro %s", foreign)
+		}
+	}
+
+	// AttributeName must report the PKCS #11 spelling in either mode.
+	src, _, err := renderAttributes("cryptoki", path, defs)
+	if err != nil {
+		t.Fatalf("renderAttributes: %v", err)
+	}
+	if !strings.Contains(string(src), `CKA_TRUST_SERVER_AUTH: "CKA_TRUST_SERVER_AUTH"`) {
+		t.Errorf("ckaNames does not use the PKCS #11 spelling:\n%s", src)
+	}
+}
+
+// TestParseAddsAliasesFromOASISHeader is the mirror case: the OASIS spelling is
+// present and the NSS one is added, so a program written against NSS's header
+// still compiles with the vendored headers.
+func TestParseAddsAliasesFromOASISHeader(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "pkcs11t.h")
+	body := strings.Join([]string{
+		"#define CKA_TRUST_SERVER_AUTH 0x0000062cUL",
+		"#define CKF_MULTI_MESSAGE 0x00000020UL",
+		"#define CKF_MULTI_MESSGE CKF_MULTI_MESSAGE",
+		"",
+	}, "\n")
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	defs, err := parse(path)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	got := map[string]string{}
+	for _, d := range defs {
+		got[d.name] = d.value
+	}
+	if got["CKA_PKCS_TRUST_SERVER_AUTH"] != "CKA_TRUST_SERVER_AUTH" {
+		t.Errorf("CKA_PKCS_TRUST_SERVER_AUTH = %q, want alias of CKA_TRUST_SERVER_AUTH", got["CKA_PKCS_TRUST_SERVER_AUTH"])
+	}
+	if _, dup := got["CKF_MULTI_MESSGE"]; !dup {
+		t.Error("CKF_MULTI_MESSGE missing")
+	}
+	if len(defs) != 4 {
+		t.Errorf("parsed %d defines, want 4 (no duplicate alias)", len(defs))
+	}
+}
+
 // TestValidateValueRejectsNonExpression checks that a value made only of
 // allowed characters but not forming an expression is reported by name.
 func TestValidateValueRejectsNonExpression(t *testing.T) {
