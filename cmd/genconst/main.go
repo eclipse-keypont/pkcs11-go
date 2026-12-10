@@ -67,6 +67,41 @@ var platformMacros = map[string]bool{
 	"CK_NULL_PTR": true,
 }
 
+// aliasPairs lists macros that header sets spell differently. The first name is
+// the PKCS #11 spelling used by the vendored OASIS headers, the second the one
+// NSS uses (or the corrected spelling, for the CKF_MULTI_MESSGE typo the OASIS
+// header keeps as an alias). Whichever spelling a header defines, the missing
+// one is emitted as "missing = present", so both builds expose the same API.
+var aliasPairs = [][2]string{
+	{"CKA_TRUST_SERVER_AUTH", "CKA_PKCS_TRUST_SERVER_AUTH"},
+	{"CKA_TRUST_CLIENT_AUTH", "CKA_PKCS_TRUST_CLIENT_AUTH"},
+	{"CKA_TRUST_CODE_SIGNING", "CKA_PKCS_TRUST_CODE_SIGNING"},
+	{"CKA_TRUST_EMAIL_PROTECTION", "CKA_PKCS_TRUST_EMAIL_PROTECTION"},
+	{"CKA_TRUST_TIME_STAMPING", "CKA_PKCS_TRUST_TIME_STAMPING"},
+	{"CKA_TRUST_OCSP_SIGNING", "CKA_PKCS_TRUST_OCSP_SIGNING"},
+	{"CKF_MULTI_MESSGE", "CKF_MULTI_MESSAGE"},
+}
+
+// hiddenAttributeAliases are the names in aliasPairs that must not become the
+// canonical name in the ckaNames table: AttributeName reports the PKCS #11
+// spelling, so that it reads the same whichever header set generated the file.
+var hiddenAttributeAliases = map[string]bool{
+	"CKA_PKCS_TRUST_SERVER_AUTH":      true,
+	"CKA_PKCS_TRUST_CLIENT_AUTH":      true,
+	"CKA_PKCS_TRUST_CODE_SIGNING":     true,
+	"CKA_PKCS_TRUST_EMAIL_PROTECTION": true,
+	"CKA_PKCS_TRUST_TIME_STAMPING":    true,
+	"CKA_PKCS_TRUST_OCSP_SIGNING":     true,
+}
+
+// foreignMacros are CK-prefixed macros that some header sets define but that are
+// not PKCS #11 constants: NSS keeps a few internals in pkcs11t.h. Skipping them
+// keeps the generated API identical whichever header set it is generated from.
+var foreignMacros = map[string]bool{
+	"CKK_INVALID_KEY_TYPE":               true,
+	"CK_PKCS5_PBKD2_PARAMS_PTR_BOUNDARY": true,
+}
+
 func main() {
 	var headerPath, outPath, errPath, attrPath, pkg string
 	flag.StringVar(&headerPath, "header", "internal/headers/pkcs11t.h", "path to OASIS pkcs11t.h")
@@ -136,6 +171,9 @@ func parse(path string) ([]define, error) {
 		if platformMacros[m[1]] {
 			continue
 		}
+		if foreignMacros[m[1]] {
+			continue
+		}
 		value := translate(m[1], m[2])
 		if err := validateValue(m[1], value); err != nil {
 			return nil, fmt.Errorf("%s: %w", m[1], err)
@@ -146,7 +184,52 @@ func parse(path string) ([]define, error) {
 			comment: cleanComment(m[3]),
 		})
 	}
-	return out, sc.Err()
+	if err := sc.Err(); err != nil {
+		return nil, err
+	}
+	return addAliases(out), nil
+}
+
+// addAliases appends, next to each name in aliasPairs, the spelling the parsed
+// header does not define, as an alias "missing = present". Both spellings then
+// exist whichever header set was used, so the generated Go API does not depend
+// on it. Defining the alias by name (rather than by repeating the value) keeps
+// renderAttributes from letting it take over the canonical entry, and keeps the
+// two spellings visibly tied together in zconst.go.
+func addAliases(defines []define) []define {
+	index := make(map[string]int, len(defines))
+	for i, d := range defines {
+		index[d.name] = i
+	}
+	for _, pair := range aliasPairs {
+		a, b := pair[0], pair[1]
+		_, hasA := index[a]
+		_, hasB := index[b]
+		switch {
+		case hasA && !hasB:
+			defines = insertAfter(defines, index, a, b)
+		case hasB && !hasA:
+			defines = insertAfter(defines, index, b, a)
+		}
+	}
+	return defines
+}
+
+// insertAfter places define{name: missing, value: present} immediately after
+// the present define. The header groups macros by prefix, and inserting next to
+// the name it aliases keeps that grouping in the generated file.
+func insertAfter(defines []define, index map[string]int, present, missing string) []define {
+	at := index[present] + 1
+	defines = append(defines, define{})
+	copy(defines[at+1:], defines[at:])
+	defines[at] = define{name: missing, value: present}
+	for name, i := range index {
+		if i >= at {
+			index[name] = i + 1
+		}
+	}
+	index[missing] = at
+	return defines
 }
 
 // validateValue rejects a translated value that is not a safe constant
@@ -290,6 +373,8 @@ func renderErrors(pkg, header string, defines []define) ([]byte, int, error) {
 //   - Otherwise a later define supersedes an earlier one with the same value,
 //     which is how the header introduces a replacement name: CKA_EC_PARAMS
 //     follows the deprecated CKA_ECDSA_PARAMS.
+//   - The names in hiddenAttributeAliases are skipped outright, so the PKCS #11
+//     spelling is reported even when the header set only knows NSS's spelling.
 func renderAttributes(pkg, header string, defines []define) ([]byte, int, error) {
 	values, err := evaluate(defines)
 	if err != nil {
@@ -300,6 +385,9 @@ func renderAttributes(pkg, header string, defines []define) ([]byte, int, error)
 	var order []uint64
 	for _, d := range defines {
 		if !strings.HasPrefix(d.name, "CKA_") {
+			continue
+		}
+		if hiddenAttributeAliases[d.name] {
 			continue
 		}
 		v := values[d.name]

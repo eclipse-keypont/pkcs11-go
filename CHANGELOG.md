@@ -14,6 +14,19 @@ Versions here describe the Go API of the `cryptoki` and `p11` packages. They are
 independent of the PKCS #11 specification revision the binding targets, which is
 [OASIS PKCS #11 v3.2](https://docs.oasis-open.org/pkcs11/pkcs11-spec/v3.2/pkcs11-spec-v3.2.html).
 
+## [Unreleased]
+
+### Fixed
+
+- `cmd/genconst` now emits both spellings of the names that header sets spell
+  differently: the six `CKA_TRUST_*` attributes that NSS calls
+  `CKA_PKCS_TRUST_*`, and `CKF_MULTI_MESSAGE`/`CKF_MULTI_MESSGE`. A Debian
+  build, which regenerates from NSS's `pkcs11t.h`, therefore exports the same
+  constants as one generated from the vendored OASIS headers, and `AttributeName`
+  reports the PKCS #11 spelling in both. NSS internals that are not PKCS #11
+  constants (`CKK_INVALID_KEY_TYPE`, `CK_PKCS5_PBKD2_PARAMS_PTR_BOUNDARY`) are
+  no longer exported.
+
 ## [1.5.2] - 2026-12-10
 
 ### Fixed
