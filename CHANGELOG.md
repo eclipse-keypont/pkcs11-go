@@ -14,7 +14,7 @@ Versions here describe the Go API of the `cryptoki` and `p11` packages. They are
 independent of the PKCS #11 specification revision the binding targets, which is
 [OASIS PKCS #11 v3.2](https://docs.oasis-open.org/pkcs11/pkcs11-spec/v3.2/pkcs11-spec-v3.2.html).
 
-## [Unreleased]
+## [1.6.0] - 2026-12-10
 
 ### Fixed
 
@@ -26,6 +26,15 @@ independent of the PKCS #11 specification revision the binding targets, which is
   reports the PKCS #11 spelling in both. NSS internals that are not PKCS #11
   constants (`CKK_INVALID_KEY_TYPE`, `CK_PKCS5_PBKD2_PARAMS_PTR_BOUNDARY`) are
   no longer exported.
+- `cmd/genconst` output no longer depends on which header set it read. Integer
+  literals are folded to one case, macros are emitted in name order, the
+  attribute and error tables are ordered by value, an alias always leaves the
+  value on the PKCS #11 spelling, and the per-constant trailing comments are no
+  longer copied (NSS words them differently). Regenerating from NSS's
+  `pkcs11t.h` now produces byte-identical `zconst.go`, `zerror.go` and
+  `zattr.go`, which `make repack-check` asserts with `cmp`. The committed files
+  lose their trailing comments as a result, and the banner now names the header
+  file and the specification revision rather than OASIS.
 
 ## [1.5.2] - 2026-12-10
 
@@ -722,6 +731,7 @@ specification and its C headers, with no code copied from existing bindings.
   `internal/headers/`.
 
 [Unreleased]: https://github.com/eclipse-keypont/pkcs11-go/compare/v1.5.1...HEAD
+[1.6.0]: https://github.com/eclipse-keypont/pkcs11-go/compare/v1.5.2...v1.6.0
 [1.5.2]: https://github.com/eclipse-keypont/pkcs11-go/compare/v1.5.1...v1.5.2
 [1.5.1]: https://github.com/eclipse-keypont/pkcs11-go/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/eclipse-keypont/pkcs11-go/compare/v1.4.2...v1.5.0
