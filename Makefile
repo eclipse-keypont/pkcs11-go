@@ -97,7 +97,8 @@ test-system-headers:
 # cannot ship the OASIS headers does (Debian, issue #64): delete the three OASIS
 # headers and the generated z*.go files, make headers_system.go unconditional
 # (no build tag, since reverse dependencies cannot pass one), regenerate the
-# z*.go files from the system pkcs11t.h, then vet, build and test. Needs
+# z*.go files from the system pkcs11t.h, compare them byte for byte with the
+# committed ones, then vet, build and test. Needs
 # libnss3-dev and pkg-config. The copy is left in a fresh mktemp directory,
 # whose path is printed. CI runs this in a debian:sid container.
 repack-check:
@@ -106,6 +107,8 @@ repack-check:
 	echo "repack-check: working in $$dir"; \
 	tar --exclude=.git -cf - . | tar -xf - -C "$$dir"; \
 	cd "$$dir"; \
+	mkdir .baseline; \
+	cp cryptoki/zconst.go cryptoki/zerror.go cryptoki/zattr.go .baseline/; \
 	rm -f $(HEADER_DIR)/pkcs11.h $(HEADER_DIR)/pkcs11f.h $(HEADER_DIR)/pkcs11t.h \
 	      $(HEADER_DIR)/REUSE.toml LICENSES/LicenseRef-OASIS-IPR-Policy.txt \
 	      cryptoki/zconst.go cryptoki/zerror.go cryptoki/zattr.go; \
@@ -114,6 +117,11 @@ repack-check:
 	ln -s "$$(pkg-config --variable=includedir nss)/pkcs11t.h" $(HEADER_DIR)/pkcs11t.h; \
 	echo "repack-check: regenerating from $$(readlink $(HEADER_DIR)/pkcs11t.h)"; \
 	go generate ./cryptoki/; \
+	echo "repack-check: checking the output matches the committed files"; \
+	for f in zconst zerror zattr; do \
+	    cmp cryptoki/$$f.go .baseline/$$f.go || { \
+	        echo "$$f.go differs between the OASIS and NSS header sets" >&2; exit 1; }; \
+	done; \
 	go vet ./...; \
 	go build ./...; \
 	go test ./...

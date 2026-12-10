@@ -399,7 +399,8 @@ every pull request.
 
 3. **Regenerate the constants from the system header.** `cryptoki/zconst.go`,
    `zerror.go` and `zattr.go` are generated from `pkcs11t.h`; delete them and
-   point the generator's input at NSS's copy. In `debian/rules`:
+   point the generator's input at NSS's copy. The output is byte-identical to the
+   committed files, which `make repack-check` asserts. In `debian/rules`:
 
    ```make
    export DH_GOLANG_GO_GENERATE := 1

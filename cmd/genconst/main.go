@@ -23,25 +23,31 @@ import (
 	"go/parser"
 	"log"
 	"os"
+	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 )
 
-// A define is one accepted "#define CK... value /* comment */" line.
+// A define is one accepted "#define CK... value" line.
 type define struct {
-	name    string // the C macro name, e.g. CKM_ML_KEM
-	value   string // the Go-ready right-hand side
-	comment string // trailing // comment text, without markers (may be empty)
+	name  string // the C macro name, e.g. CKM_ML_KEM
+	value string // the Go-ready right-hand side
 }
 
 // defineRE matches an object-like macro whose name begins with "CK". Group 1 is
 // the name, group 2 is the raw value (up to a comment or end of line).
-var defineRE = regexp.MustCompile(`^#define\s+(CK[0-9A-Z_a-z]*)\s+([^/]+?)\s*(?:/\*(.*)$)?$`)
+var defineRE = regexp.MustCompile(`^#define\s+(CK[0-9A-Z_a-z]*)\s+([^/]+?)\s*(?:/\*.*)?$`)
 
 // intSuffixRE strips C integer suffixes (U, L, UL, ULL, ...) from a numeric
 // literal while leaving identifiers and operators untouched.
 var intSuffixRE = regexp.MustCompile(`\b(0[xX][0-9A-Fa-f]+|[0-9]+)[uUlL]+\b`)
+
+// hexLitRE matches a C hexadecimal literal so its digits can be folded to one
+// case. OASIS's header writes 0x0000062c, NSS's 0x0000062C for the same value;
+// normalising keeps the generated file byte-identical between header sets.
+var hexLitRE = regexp.MustCompile(`0[xX][0-9A-Fa-f]+`)
 
 // valueRE is the allowlist of characters permitted in a translated macro value.
 // It admits integer literals, CK_* identifiers, the boolean literals, and the C
@@ -68,10 +74,10 @@ var platformMacros = map[string]bool{
 }
 
 // aliasPairs lists macros that header sets spell differently. The first name is
-// the PKCS #11 spelling used by the vendored OASIS headers, the second the one
-// NSS uses (or the corrected spelling, for the CKF_MULTI_MESSGE typo the OASIS
-// header keeps as an alias). Whichever spelling a header defines, the missing
-// one is emitted as "missing = present", so both builds expose the same API.
+// the canonical PKCS #11 spelling and always carries the value; the second is
+// the spelling NSS uses, or the typo the OASIS header keeps as an alias. Both
+// names are emitted whichever a header defines, so both builds expose the same
+// API and generate the same source.
 var aliasPairs = [][2]string{
 	{"CKA_TRUST_SERVER_AUTH", "CKA_PKCS_TRUST_SERVER_AUTH"},
 	{"CKA_TRUST_CLIENT_AUTH", "CKA_PKCS_TRUST_CLIENT_AUTH"},
@@ -79,7 +85,14 @@ var aliasPairs = [][2]string{
 	{"CKA_TRUST_EMAIL_PROTECTION", "CKA_PKCS_TRUST_EMAIL_PROTECTION"},
 	{"CKA_TRUST_TIME_STAMPING", "CKA_PKCS_TRUST_TIME_STAMPING"},
 	{"CKA_TRUST_OCSP_SIGNING", "CKA_PKCS_TRUST_OCSP_SIGNING"},
-	{"CKF_MULTI_MESSGE", "CKF_MULTI_MESSAGE"},
+	{"CKF_MULTI_MESSAGE", "CKF_MULTI_MESSGE"},
+	{"CKM_SHA3_224_KEY_DERIVATION", "CKM_SHA3_224_KEY_DERIVE"},
+	{"CKM_SHA3_256_KEY_DERIVATION", "CKM_SHA3_256_KEY_DERIVE"},
+	{"CKM_SHA3_384_KEY_DERIVATION", "CKM_SHA3_384_KEY_DERIVE"},
+	{"CKM_SHA3_512_KEY_DERIVATION", "CKM_SHA3_512_KEY_DERIVE"},
+	{"CKM_SHAKE_128_KEY_DERIVATION", "CKM_SHAKE_128_KEY_DERIVE"},
+	{"CKM_SHAKE_256_KEY_DERIVATION", "CKM_SHAKE_256_KEY_DERIVE"},
+	{"CKM_DSA_PROBABILISTIC_PARAMETER_GEN", "CKM_DSA_PROBABLISTIC_PARAMETER_GEN"},
 }
 
 // hiddenAttributeAliases are the names in aliasPairs that must not become the
@@ -178,46 +191,54 @@ func parse(path string) ([]define, error) {
 		if err := validateValue(m[1], value); err != nil {
 			return nil, fmt.Errorf("%s: %w", m[1], err)
 		}
-		out = append(out, define{
-			name:    m[1],
-			value:   value,
-			comment: cleanComment(m[3]),
-		})
+		out = append(out, define{name: m[1], value: value})
 	}
 	if err := sc.Err(); err != nil {
 		return nil, err
 	}
-	return addAliases(out), nil
+	defines := addAliases(out)
+	// Sorted by name so the generated source does not depend on the order in
+	// which a header set lists its macros. Prefixes stay contiguous, which is
+	// what render groups on.
+	sort.Slice(defines, func(i, j int) bool { return defines[i].name < defines[j].name })
+	return defines, nil
 }
 
-// addAliases appends, next to each name in aliasPairs, the spelling the parsed
-// header does not define, as an alias "missing = present". Both spellings then
-// exist whichever header set was used, so the generated Go API does not depend
-// on it. Defining the alias by name (rather than by repeating the value) keeps
-// renderAttributes from letting it take over the canonical entry, and keeps the
-// two spellings visibly tied together in zconst.go.
+// addAliases makes every pair in aliasPairs appear as a canonical define with
+// the value and an alias of it, whichever spelling the header used. That keeps
+// the generated source byte-identical between header sets: the numeric literal
+// always lands on the canonical (PKCS #11) name, and the other spelling is
+// always "alias = canonical".
 func addAliases(defines []define) []define {
 	index := make(map[string]int, len(defines))
 	for i, d := range defines {
 		index[d.name] = i
 	}
 	for _, pair := range aliasPairs {
-		a, b := pair[0], pair[1]
-		_, hasA := index[a]
-		_, hasB := index[b]
+		canonical, other := pair[0], pair[1]
+		_, hasCanon := index[canonical]
+		iOther, hasOther := index[other]
 		switch {
-		case hasA && !hasB:
-			defines = insertAfter(defines, index, a, b)
-		case hasB && !hasA:
-			defines = insertAfter(defines, index, b, a)
+		case hasCanon && hasOther:
+			// Keep the canonical value, drop any independent value the other
+			// spelling carried, so both header sets generate the same line.
+			defines[iOther].value = canonical
+		case hasCanon:
+			defines = insertAfter(defines, index, canonical, other)
+		case hasOther:
+			// The header knows only the alternate spelling: move its value to
+			// the canonical name and turn the alternate into the alias.
+			defines[iOther].name = canonical
+			index[canonical] = iOther
+			delete(index, other)
+			defines = insertAfter(defines, index, canonical, other)
 		}
 	}
 	return defines
 }
 
 // insertAfter places define{name: missing, value: present} immediately after
-// the present define. The header groups macros by prefix, and inserting next to
-// the name it aliases keeps that grouping in the generated file.
+// the present define.
 func insertAfter(defines []define, index map[string]int, present, missing string) []define {
 	at := index[present] + 1
 	defines = append(defines, define{})
@@ -276,6 +297,9 @@ func translate(name, raw string) string {
 	}
 	// Drop C integer suffixes wherever they appear (also inside parens).
 	v = intSuffixRE.ReplaceAllString(v, "$1")
+	// Fold hexadecimal literals to lower case so a header that writes
+	// 0x0000062C and one that writes 0x0000062c generate the same source.
+	v = hexLitRE.ReplaceAllStringFunc(v, strings.ToLower)
 	// Tidy spacing around a bitwise-OR alias such as (CKF_ARRAY_ATTRIBUTE|0x211).
 	if strings.HasPrefix(v, "(") && strings.Contains(v, "|") {
 		v = strings.ReplaceAll(v, "|", " | ")
@@ -291,12 +315,6 @@ func collapse(v string) string {
 	return strings.Join(strings.Fields(v), "")
 }
 
-// cleanComment turns a raw trailing C comment body into a Go comment text.
-func cleanComment(c string) string {
-	c = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(c), "*/"))
-	return strings.TrimSpace(c)
-}
-
 // writeBanner emits the preamble shared by every generated file.
 //
 // The SPDX tag below is written *into* the generated file; it does not license
@@ -309,7 +327,11 @@ func writeBanner(b *bytes.Buffer, pkg, header string) {
 	fmt.Fprintf(b, "// SPDX-License-Identifier: MIT\n\n")
 	// REUSE-IgnoreEnd
 	fmt.Fprintf(b, "// Code generated by \"go run ./cmd/genconst\"; DO NOT EDIT.\n")
-	fmt.Fprintf(b, "// Source: %s (OASIS PKCS #11 v3.2). See the repository-root NOTICE.md.\n\n", header)
+	// Only the base name goes in: the vendored copy and a distribution's system
+	// copy are the same file, and the generated source must not depend on where
+	// it was read from. The banner names the file and the spec version, not the
+	// vendor, because either header set can be the input.
+	fmt.Fprintf(b, "// Source: %s, PKCS #11 v3.2 type header. See NOTICE.md for provenance.\n\n", filepath.Base(header))
 	fmt.Fprintf(b, "package %s\n\n", pkg)
 }
 
@@ -327,11 +349,7 @@ func render(pkg, header string, defines []define) ([]byte, error) {
 			}
 			prevPrefix = p
 		}
-		if d.comment != "" {
-			fmt.Fprintf(&b, "\t%s = %s // %s\n", d.name, d.value, d.comment)
-		} else {
-			fmt.Fprintf(&b, "\t%s = %s\n", d.name, d.value)
-		}
+		fmt.Fprintf(&b, "\t%s = %s\n", d.name, d.value)
 	}
 	fmt.Fprintf(&b, ")\n")
 
@@ -341,23 +359,46 @@ func render(pkg, header string, defines []define) ([]byte, error) {
 // renderErrors emits a map from every CKR_ return value to its symbolic name,
 // used by (cryptoki.Error).Error. It returns the source and the entry count.
 func renderErrors(pkg, header string, defines []define) ([]byte, int, error) {
+	values, err := evaluate(defines)
+	if err != nil {
+		return nil, 0, err
+	}
+	type entry struct {
+		value uint64
+		name  string
+	}
+	var entries []entry
+	for _, d := range defines {
+		if !strings.HasPrefix(d.name, "CKR_") {
+			continue
+		}
+		v, ok := values[d.name]
+		if !ok {
+			continue
+		}
+		entries = append(entries, entry{v, d.name})
+	}
+	// Sorted by value so the table does not depend on the order in which a
+	// header set happens to list the macros.
+	sort.Slice(entries, func(i, j int) bool {
+		if entries[i].value != entries[j].value {
+			return entries[i].value < entries[j].value
+		}
+		return entries[i].name < entries[j].name
+	})
+
 	var b bytes.Buffer
 	writeBanner(&b, pkg, header)
 	fmt.Fprintf(&b, "// ckrNames maps a Cryptoki CK_RV return value to its CKR_ symbol.\n")
 	fmt.Fprintf(&b, "var ckrNames = map[Error]string{\n")
 
-	n := 0
-	for _, d := range defines {
-		if !strings.HasPrefix(d.name, "CKR_") {
-			continue
-		}
-		fmt.Fprintf(&b, "\t%s: %q,\n", d.name, d.name)
-		n++
+	for _, e := range entries {
+		fmt.Fprintf(&b, "\t%s: %q,\n", e.name, e.name)
 	}
 	fmt.Fprintf(&b, "}\n")
 
 	src, err := format.Source(b.Bytes())
-	return src, n, err
+	return src, len(entries), err
 }
 
 // renderAttributes emits a map from every CK_ATTRIBUTE_TYPE value the header
@@ -382,7 +423,6 @@ func renderAttributes(pkg, header string, defines []define) ([]byte, int, error)
 	}
 
 	names := map[uint64]string{}
-	var order []uint64
 	for _, d := range defines {
 		if !strings.HasPrefix(d.name, "CKA_") {
 			continue
@@ -392,12 +432,20 @@ func renderAttributes(pkg, header string, defines []define) ([]byte, int, error)
 		}
 		v := values[d.name]
 		if _, seen := names[v]; !seen {
-			order = append(order, v)
+			names[v] = d.name
 		} else if isIdentifier(d.value) {
 			continue
+		} else {
+			names[v] = d.name
 		}
-		names[v] = d.name
 	}
+	// Sorted by value so the table does not depend on the order in which a
+	// header set happens to list the attributes.
+	order := make([]uint64, 0, len(names))
+	for v := range names {
+		order = append(order, v)
+	}
+	sort.Slice(order, func(i, j int) bool { return order[i] < order[j] })
 
 	var b bytes.Buffer
 	writeBanner(&b, pkg, header)
@@ -420,10 +468,26 @@ func renderAttributes(pkg, header string, defines []define) ([]byte, int, error)
 // from the generated name table.
 func evaluate(defines []define) (map[string]uint64, error) {
 	values := map[string]uint64{}
-	for _, d := range defines {
-		if v, ok := evalExpr(d.value, values); ok {
-			values[d.name] = v
-		} else if strings.HasPrefix(d.name, "CKA_") {
+	// The defines are sorted by name, so a value that refers to another macro
+	// can precede it (CKA_ALLOWED_MECHANISMS uses CKF_ARRAY_ATTRIBUTE). Resolve
+	// to a fixed point instead of relying on header order.
+	pending := defines
+	for len(pending) > 0 {
+		var next []define
+		for _, d := range pending {
+			if v, ok := evalExpr(d.value, values); ok {
+				values[d.name] = v
+			} else {
+				next = append(next, d)
+			}
+		}
+		if len(next) == len(pending) {
+			break
+		}
+		pending = next
+	}
+	for _, d := range pending {
+		if strings.HasPrefix(d.name, "CKA_") {
 			return nil, fmt.Errorf("%s: cannot evaluate value %q", d.name, d.value)
 		}
 	}

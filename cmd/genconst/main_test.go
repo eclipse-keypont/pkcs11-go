@@ -89,8 +89,12 @@ func TestParseAcceptsCleanHeader(t *testing.T) {
 	if len(defs) != 4 {
 		t.Fatalf("parsed %d defines, want 4", len(defs))
 	}
-	if defs[0].name != "CK_TRUE" || defs[0].value != "true" {
-		t.Errorf("CK_TRUE = %q, want true", defs[0].value)
+	got := map[string]string{}
+	for _, d := range defs {
+		got[d.name] = d.value
+	}
+	if got["CK_TRUE"] != "true" {
+		t.Errorf("CK_TRUE = %q, want true", got["CK_TRUE"])
 	}
 }
 
@@ -153,8 +157,13 @@ func TestParseAddsAliasSpellings(t *testing.T) {
 	for _, d := range defs {
 		got[d.name] = d.value
 	}
-	if got["CKA_TRUST_SERVER_AUTH"] != "CKA_PKCS_TRUST_SERVER_AUTH" {
-		t.Errorf("CKA_TRUST_SERVER_AUTH = %q, want alias of the NSS spelling", got["CKA_TRUST_SERVER_AUTH"])
+	// The value moves to the canonical PKCS #11 name, so the generated line is
+	// the same as with the OASIS header; NSS's spelling becomes the alias.
+	if got["CKA_TRUST_SERVER_AUTH"] != "0x0000062c" {
+		t.Errorf("CKA_TRUST_SERVER_AUTH = %q, want the value", got["CKA_TRUST_SERVER_AUTH"])
+	}
+	if got["CKA_PKCS_TRUST_SERVER_AUTH"] != "CKA_TRUST_SERVER_AUTH" {
+		t.Errorf("CKA_PKCS_TRUST_SERVER_AUTH = %q, want alias of CKA_TRUST_SERVER_AUTH", got["CKA_PKCS_TRUST_SERVER_AUTH"])
 	}
 	if got["CKF_MULTI_MESSGE"] != "CKF_MULTI_MESSAGE" {
 		t.Errorf("CKF_MULTI_MESSGE = %q, want alias of CKF_MULTI_MESSAGE", got["CKF_MULTI_MESSGE"])
@@ -280,5 +289,74 @@ func TestRenderAttributesRejectsUnevaluable(t *testing.T) {
 	}
 	if _, _, err := renderAttributes("cryptoki", "pkcs11t.h", defs); err == nil {
 		t.Fatal("renderAttributes accepted an unevaluable CKA_ value, want error")
+	}
+}
+
+// TestRenderIsHeaderIndependent checks the property the repack recipe relies
+// on: two header sets that describe the same PKCS #11 constants — different
+// spelling of the renamed names, different hex case, different order, NSS
+// platform glue and internals — generate byte-identical Go files. repack-check
+// asserts this on the real headers.
+func TestRenderIsHeaderIndependent(t *testing.T) {
+	oasis := strings.Join([]string{
+		"#define CK_TRUE 1",
+		"#define CKA_TRUST_SERVER_AUTH 0x0000062cUL",
+		"#define CKM_SHA3_256_KEY_DERIVATION 0x00000397UL",
+		"#define CKM_SHA3_256_KEY_DERIVE CKM_SHA3_256_KEY_DERIVATION",
+		"#define CKF_MULTI_MESSAGE 0x00000020UL",
+		"#define CKF_MULTI_MESSGE CKF_MULTI_MESSAGE",
+		"#define CKR_OK 0x00000000UL",
+		"",
+	}, "\n")
+	nss := strings.Join([]string{
+		"#define CK_PTR *",
+		"#define CKA_PKCS_TRUST_SERVER_AUTH 0x0000062CUL",
+		"#define CKM_SHA3_256_KEY_DERIVATION 0x00000397UL",
+		"#define CKM_SHA3_256_KEY_DERIVE 0x00000397UL",
+		"#define CKF_MULTI_MESSAGE 0x00000020UL",
+		"#define CKK_INVALID_KEY_TYPE 0xffffffffUL",
+		"#define CK_TRUE 1",
+		"#define CKR_OK 0x00000000UL",
+		"",
+	}, "\n")
+
+	dir := t.TempDir()
+	var srcs [2][]define
+	for i, body := range []string{oasis, nss} {
+		sub := filepath.Join(dir, string(rune('a'+i)))
+		if err := os.Mkdir(sub, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.Join(sub, "pkcs11t.h")
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		defs, err := parse(path)
+		if err != nil {
+			t.Fatalf("parse set %d: %v", i, err)
+		}
+		srcs[i] = defs
+	}
+
+	for _, name := range []string{"consts", "errors", "attributes"} {
+		var a, b []byte
+		var errA, errB error
+		switch name {
+		case "consts":
+			a, errA = render("cryptoki", "pkcs11t.h", srcs[0])
+			b, errB = render("cryptoki", "pkcs11t.h", srcs[1])
+		case "errors":
+			a, _, errA = renderErrors("cryptoki", "pkcs11t.h", srcs[0])
+			b, _, errB = renderErrors("cryptoki", "pkcs11t.h", srcs[1])
+		case "attributes":
+			a, _, errA = renderAttributes("cryptoki", "pkcs11t.h", srcs[0])
+			b, _, errB = renderAttributes("cryptoki", "pkcs11t.h", srcs[1])
+		}
+		if errA != nil || errB != nil {
+			t.Fatalf("%s: render: %v / %v", name, errA, errB)
+		}
+		if string(a) != string(b) {
+			t.Errorf("%s differ between header sets:\n--- oasis ---\n%s\n--- nss ---\n%s", name, a, b)
+		}
 	}
 }

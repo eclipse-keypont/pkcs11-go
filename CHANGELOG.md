@@ -26,6 +26,15 @@ independent of the PKCS #11 specification revision the binding targets, which is
   reports the PKCS #11 spelling in both. NSS internals that are not PKCS #11
   constants (`CKK_INVALID_KEY_TYPE`, `CK_PKCS5_PBKD2_PARAMS_PTR_BOUNDARY`) are
   no longer exported.
+- `cmd/genconst` output no longer depends on which header set it read. Integer
+  literals are folded to one case, macros are emitted in name order, the
+  attribute and error tables are ordered by value, an alias always leaves the
+  value on the PKCS #11 spelling, and the per-constant trailing comments are no
+  longer copied (NSS words them differently). Regenerating from NSS's
+  `pkcs11t.h` now produces byte-identical `zconst.go`, `zerror.go` and
+  `zattr.go`, which `make repack-check` asserts with `cmp`. The committed files
+  lose their trailing comments as a result, and the banner now names the header
+  file and the specification revision rather than OASIS.
 
 ## [1.5.2] - 2026-12-10
 
