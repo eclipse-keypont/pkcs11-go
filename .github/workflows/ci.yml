@@ -89,6 +89,31 @@ jobs:
       - name: Unit tests
         run: make test-system-headers
 
+  # What Debian actually builds (issue #64): the OASIS headers repacked out, the
+  # build tag removed so reverse dependencies need none, and the z*.go files
+  # regenerated from NSS's pkcs11t.h. The job above builds the committed z*.go
+  # with the vendored headers still present, so it caught neither the genconst
+  # failure on NSS's CK_PTR nor the mock modules' missing include path. It runs
+  # in debian:sid so NSS, Go and the compiler are the versions the archive uses.
+  repack:
+    name: Repack check (no OASIS headers, debian:sid)
+    runs-on: ubuntu-latest
+    container: debian:sid
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates golang-go gcc libc6-dev make pkg-config libnss3-dev
+
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Repack, regenerate, vet, build and test
+        run: make repack-check
+
   # Every other architecture the module claims to support. They are cheap: a
   # cgo compile plus a type check, no token, no emulator. The point is to keep
   # the marshalling honest about CK_ULONG and size_t widths — issue #58 was four

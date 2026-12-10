@@ -373,51 +373,58 @@ issue.
 
 The three vendored headers carry the OASIS copyright and are distributed under
 the OASIS IPR Policy (see [`NOTICE.md`](./NOTICE.md)). If that is not acceptable
-for your archive — Debian `main` takes this view — you do not have to fork or
-patch the cgo sources. Repack the three files out and build with
-`-tags pkcs11_system_headers`, which compiles against the PKCS #11 headers
-already installed on the build host.
+for your archive — Debian `main` takes this view (issue #64) — build against the
+PKCS #11 headers of NSS (Network Security Services, MPL-2.0) instead. Four
+steps; `make repack-check` replays them, and CI runs it in `debian:sid` on
+every pull request.
 
-What to exclude — note that the paths are directory-qualified, unlike a
-flat-layout binding's bare `pkcs11.h`:
+1. **Repack the OASIS headers out.** The paths are directory-qualified, unlike a
+   flat-layout binding's bare `pkcs11.h`. Keep `internal/headers/platform.h`
+   (MIT, original work) and `NOTICE.md`. For Debian, in `debian/copyright`:
 
-```
-internal/headers/pkcs11.h
-internal/headers/pkcs11t.h
-internal/headers/pkcs11f.h
-```
-
-Keep `internal/headers/platform.h` (MIT, original work) and `NOTICE.md`: the
-latter still explains why the tag exists.
-
-For Debian, the header of `debian/copyright`:
-
-```
-Files-Excluded:
+   ```
+   Files-Excluded:
+    LICENSES/LicenseRef-OASIS-IPR-Policy.txt
+    internal/headers/REUSE.toml
     internal/headers/pkcs11.h
-    internal/headers/pkcs11t.h
     internal/headers/pkcs11f.h
-Comment: OASIS PKCS #11 headers are not shipped in main; the package builds
- with -tags pkcs11_system_headers against NSS's MPL-2.0 headers instead.
-```
+    internal/headers/pkcs11t.h
+   ```
 
-and `debian/rules`:
+2. **Make system-header mode unconditional** by deleting the first line of
+   `cryptoki/headers_system.go`, `//go:build pkcs11_system_headers`. A build tag
+   is not enough in an archive: packages that depend on this one compile its
+   cgo code too and cannot be made to pass the tag. That one line is the only
+   source change; `platform.h` needs none.
 
-```make
-export GOTOOLCHAIN = local
-export GOFLAGS += -tags=pkcs11_system_headers
-```
+3. **Regenerate the constants from the system header.** `cryptoki/zconst.go`,
+   `zerror.go` and `zattr.go` are generated from `pkcs11t.h`; delete them and
+   point the generator's input at NSS's copy. In `debian/rules`:
 
-Build dependencies: `libnss3-dev` and `pkg-config` (`nss-devel` on the RHEL
-family). NSS's `pkcs11.h` includes `prtypes.h`, and `nss.pc` also emits
-`-I/usr/include/nspr`, which is why `pkg-config` is used rather than a bare
-`-I/usr/include/nss`.
+   ```make
+   export DH_GOLANG_GO_GENERATE := 1
 
-What you give up is the default mode's test run: use
-`go test -tags pkcs11_system_headers ./...` (`make test-system-headers`) instead.
-CI builds and tests both modes on every pull request, so the tagged mode is not a
-second code path a packager has to maintain. Unit tests still need no token;
-integration tests self-skip without `PKCS11_MODULE`.
+   execute_before_dh_auto_configure:
+   	rm -fv cryptoki/zconst.go cryptoki/zerror.go cryptoki/zattr.go
+   	ln -sv /usr/include/nss/pkcs11t.h internal/headers/pkcs11t.h
+   ```
+
+4. **Dependencies.** `libnss3-dev` and `pkg-config` (`nss-devel` on the RHEL
+   family) at build time, and also as run-time dependencies of the binary
+   package that ships the Go source (`Depends:` of the `-dev` package in
+   Debian), because every package that imports this one compiles its cgo code.
+   NSS's `pkcs11.h` includes `prtypes.h`, and `nss.pc` also emits
+   `-I/usr/include/nspr`, which is why `pkg-config` is used rather than a bare
+   `-I/usr/include/nss`.
+
+The tests then run as usual with `go test ./...`: the C mock modules they
+compile switch to the system headers when the vendored ones are absent. Unit
+tests need no token; integration tests self-skip without `PKCS11_MODULE`.
+
+The Go API generated from NSS's header differs from the vendored one only
+where the two header sets name things differently: NSS spells the six
+`CKA_TRUST_*` attributes `CKA_PKCS_TRUST_*` and does not carry OASIS's
+misspelt `CKF_MULTI_MESSGE`. Nothing in this module uses those names.
 
 Repack from the GitHub source archive. If you package the module proxy zip
 instead, you cannot strip files, and the OASIS headers arrive with no way to
