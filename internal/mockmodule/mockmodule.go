@@ -58,7 +58,7 @@ func Build(t testing.TB, headersDir, src string, defines []string, ldflags ...st
 	}
 	args = append(args, src)
 	args = append(args, ldflags...)
-	// #nosec G204 -- the compiler and its arguments are fixed test inputs.
+	// #nosec G204 G702 -- test-only: cc is $CC or "cc"; all other arguments are fixed paths, flags or test defines.
 	if b, err := exec.Command(cc, args...).CombinedOutput(); err != nil {
 		t.Fatalf("building mock module %s: %v\n%s", src, err, b)
 	}
