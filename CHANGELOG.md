@@ -14,6 +14,22 @@ Versions here describe the Go API of the `cryptoki` and `p11` packages. They are
 independent of the PKCS #11 specification revision the binding targets, which is
 [OASIS PKCS #11 v3.2](https://docs.oasis-open.org/pkcs11/pkcs11-spec/v3.2/pkcs11-spec-v3.2.html).
 
+## [1.6.1] - 2026-12-11
+
+### Fixed
+
+- `internal/headers/platform.h` no longer carries its include target in a macro
+  named `PKCS11_H`. A macro keeps its value while the file it names is being
+  read, so a PKCS #11 header whose include guard is spelled `PKCS11_H` would see
+  the guard as already defined, skip its whole body, and the `#undef` that
+  follows would leave nothing behind: the only symptom is cgo failing to
+  resolve every `C.CK_*` type, which reads like a cgo defect rather than an
+  empty translation unit. Both header sets this module builds against — the
+  vendored OASIS headers and NSS — guard with `_PKCS11_H_`, so nothing failed.
+  The macro is now `PKCS11_HEADER_INCLUDE` and the reason is recorded at the
+  include site, so it is not renamed back. No behavioural change: the generated
+  constants are unchanged.
+
 ## [1.6.0] - 2026-12-10
 
 ### Fixed
@@ -730,7 +746,8 @@ specification and its C headers, with no code copied from existing bindings.
   and IPR policy for the three headers vendored verbatim under
   `internal/headers/`.
 
-[Unreleased]: https://github.com/eclipse-keypont/pkcs11-go/compare/v1.5.1...HEAD
+[Unreleased]: https://github.com/eclipse-keypont/pkcs11-go/compare/v1.6.1...HEAD
+[1.6.1]: https://github.com/eclipse-keypont/pkcs11-go/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/eclipse-keypont/pkcs11-go/compare/v1.5.2...v1.6.0
 [1.5.2]: https://github.com/eclipse-keypont/pkcs11-go/compare/v1.5.1...v1.5.2
 [1.5.1]: https://github.com/eclipse-keypont/pkcs11-go/compare/v1.5.0...v1.5.1

@@ -35,7 +35,7 @@
 
 /* The system header set supplies CK_PTR, CK_DECLARE_FUNCTION,
  * CK_DEFINE_FUNCTION, CK_DECLARE_FUNCTION_POINTER and CK_CALLBACK_FUNCTION. */
-#  define PKCS11_H <pkcs11.h>
+#  define PKCS11_HEADER_INCLUDE <pkcs11.h>
 
 #else /* vendored OASIS headers */
 
@@ -53,7 +53,7 @@
 /* 5. Pointer to an application-supplied callback function. */
 #  define CK_CALLBACK_FUNCTION(returnType, name)        returnType (* name)
 
-#  define PKCS11_H "pkcs11.h"
+#  define PKCS11_HEADER_INCLUDE "pkcs11.h"
 
 #endif /* PKCS11_USE_SYSTEM_HEADERS */
 
@@ -72,15 +72,22 @@
 #  define PACKED_STRUCTURES 1
 #endif
 
+/* The include target is carried in a macro of its own, PKCS11_HEADER_INCLUDE,
+ * and deliberately not in one named after the header. A macro holds its value
+ * while the included file is read, so naming it PKCS11_H would hide the whole
+ * header from any set whose include guard is spelled PKCS11_H: the guard would
+ * read as already defined, and the #undef below would then leave no trace of
+ * why nothing was declared. Both sets reached here today guard with a prefixed
+ * name (_PKCS11_H_), so the hazard is latent rather than active. */
 #ifdef PACKED_STRUCTURES
 #  pragma pack(push, 1)
-#  include PKCS11_H
+#  include PKCS11_HEADER_INCLUDE
 #  pragma pack(pop)
 #else
-#  include PKCS11_H
+#  include PKCS11_HEADER_INCLUDE
 #endif
 
-#undef PKCS11_H
+#undef PKCS11_HEADER_INCLUDE
 
 /*
  * Naturally aligned mirror of CK_INFO.
