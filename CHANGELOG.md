@@ -14,6 +14,26 @@ Versions here describe the Go API of the `cryptoki` and `p11` packages. They are
 independent of the PKCS #11 specification revision the binding targets, which is
 [OASIS PKCS #11 v3.2](https://docs.oasis-open.org/pkcs11/pkcs11-spec/v3.2/pkcs11-spec-v3.2.html).
 
+## [1.6.2] - 2026-12-11
+
+### Changed
+
+- Build and check toolchain bumped from `go1.27.4` to `go1.27.5` in
+  `.go-version`, the file CodeQL, fuzz, gosec, govulncheck and lint read through
+  `go-version-file: .go-version`, and therefore the toolchain the release gates
+  run on. `go1.27.5` is the security release of 2026-12-08: it fixes
+  `GO-2026-7038` (`CVE-2026-97050`), excessive memory consumption from unused
+  JSON errors when decoding in `encoding/json` — present in `go1.27.5` only,
+  with no 1.26 backport — and five `net/http`, `net/http/httputil`, `mime` and
+  `mime/multipart` advisories (`GO-2026-7037`, `GO-2026-7039`, `GO-2026-7049`,
+  `GO-2026-7051`, `GO-2026-7052`) fixed in `go1.26.12` and `go1.27.5`. None is
+  reachable from this module: it has no dependencies outside the standard
+  library and does not import `encoding/json`, so `govulncheck` reported zero
+  reachable vulnerabilities on `go1.27.4`. The point of the bump is that the
+  scanners should not themselves run on a toolchain carrying known advisories.
+  The `go` directive in `go.mod` stays at `1.21.0` — it is the floor a consumer
+  compiles against, not this project's build toolchain (#70).
+
 ## [1.6.1] - 2026-12-11
 
 ### Fixed
@@ -746,7 +766,8 @@ specification and its C headers, with no code copied from existing bindings.
   and IPR policy for the three headers vendored verbatim under
   `internal/headers/`.
 
-[Unreleased]: https://github.com/eclipse-keypont/pkcs11-go/compare/v1.6.1...HEAD
+[Unreleased]: https://github.com/eclipse-keypont/pkcs11-go/compare/v1.6.2...HEAD
+[1.6.2]: https://github.com/eclipse-keypont/pkcs11-go/compare/v1.6.1...v1.6.2
 [1.6.1]: https://github.com/eclipse-keypont/pkcs11-go/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/eclipse-keypont/pkcs11-go/compare/v1.5.2...v1.6.0
 [1.5.2]: https://github.com/eclipse-keypont/pkcs11-go/compare/v1.5.1...v1.5.2
