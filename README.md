@@ -175,8 +175,8 @@ natively on the x86_64 runner, whereas the others would need an emulator. Integr
 
 ## State of the art
 
-The other Go PKCS #11 binding worth naming is [`miekg/pkcs11`][miekg], but `pkcs11-go` goes beyond
-its v2.x API coverage with:
+The other Go PKCS #11 binding worth naming is [`miekg/pkcs11`][miekg], but `pkcs11-go` is a clean-room
+implementation that goes beyond its v2.x API coverage with:
 
 - **PKCS #11 v3.2** — post-quantum algorithms (ML-KEM, ML-DSA, SLH-DSA), stateless verify,
   authenticated wrap, KEM encapsulation and decapsulation.
