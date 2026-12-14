@@ -193,7 +193,8 @@ gosec:
 # must stay byte-for-byte verbatim (see NOTICE.md), so they cannot carry comment
 # headers and are declared in internal/headers/REUSE.toml instead.
 #
-# Install the linter:
+# Install the linter (either way):
+#   uv tool install reuse
 #   pipx install reuse
 REUSE ?= reuse
 
@@ -215,7 +216,7 @@ PLAIN_COPYRIGHT  := Copyright (c) $(COPYRIGHT_YEAR) $(COPYRIGHT_HOLDER)
 COPYRIGHT_EXEMPT ?= internal/headers/REUSE.toml
 
 reuse:
-	$(call require,$(REUSE),pipx install reuse)
+	$(call require,$(REUSE),uv tool install reuse)
 	@cmp -s LICENSE LICENSES/MIT.txt || { \
 	    echo "LICENSES/MIT.txt has drifted from LICENSE."; \
 	    echo "REUSE reads LICENSES/, humans and other tooling read LICENSE:"; \
