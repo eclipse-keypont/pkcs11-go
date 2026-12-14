@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: Copyright (c) 2026 The Eclipse Foundation and pkcs11-go Contributors
+// SPDX-FileCopyrightText: 2026 Contributors to the Eclipse KeyPont project
 // SPDX-License-Identifier: MIT
 
 // Package headers holds the OASIS PKCS #11 v3.2 C header files used by the

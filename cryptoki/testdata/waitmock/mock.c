@@ -1,7 +1,7 @@
 /*
  * mock.c — a stand-in PKCS #11 module for the WaitForSlotEvent tests.
  *
- * SPDX-FileCopyrightText: Copyright (c) 2026 The Eclipse Foundation and pkcs11-go Contributors
+ * SPDX-FileCopyrightText: 2026 Contributors to the Eclipse KeyPont project
  * SPDX-License-Identifier: MIT
  *
  * A blocking C_WaitForSlotEvent parks until C_Finalize is called, which is how

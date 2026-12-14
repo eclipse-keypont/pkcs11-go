@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: Copyright (c) 2026 The Eclipse Foundation and pkcs11-go Contributors
+# SPDX-FileCopyrightText: 2026 Contributors to the Eclipse KeyPont project
 # SPDX-License-Identifier: MIT
 #
 # Builds the SoftHSMv3 PKCS #11 module (pqctoday-hsm) with full post-quantum

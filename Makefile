@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: Copyright (c) 2026 The Eclipse Foundation and pkcs11-go Contributors
+# SPDX-FileCopyrightText: 2026 Contributors to the Eclipse KeyPont project
 # SPDX-License-Identifier: MIT
 #
 # Makefile for github.com/eclipse-keypont/pkcs11-go — PKCS #11 v3.2 binding.
@@ -197,6 +197,23 @@ gosec:
 #   pipx install reuse
 REUSE ?= reuse
 
+# One holder, spelled one way. A copyright statement's exact phrasing is what a
+# downstream summary quotes, so a notice that drifts is a defect even when it
+# names the same people: "©" against "(c)", a re-added "Copyright" prefix,
+# "maintainers" or "authors" against "Contributors", a renamed umbrella — each
+# one splits one holder into two in an SPDX or REUSE report. The canonical form
+# is the one the REUSE FAQ recommends,
+# https://reuse.software/faq/#standard-copyright — the tag, then the year and the
+# copyright holder, with no "Copyright (c)" prefix inside it.
+# The MIT text in LICENSE still needs its "Copyright (c) ..." notice, because
+# that clause is what the licence grants on.
+COPYRIGHT_YEAR   ?= 2026
+COPYRIGHT_HOLDER ?= Contributors to the Eclipse KeyPont project
+SPDX_COPYRIGHT   := SPDX-FileCopyrightText: $(COPYRIGHT_YEAR) $(COPYRIGHT_HOLDER)
+PLAIN_COPYRIGHT  := Copyright (c) $(COPYRIGHT_YEAR) $(COPYRIGHT_HOLDER)
+# The OASIS headers keep the OASIS notice; their declaration is the one table.
+COPYRIGHT_EXEMPT ?= internal/headers/REUSE.toml
+
 reuse:
 	$(call require,$(REUSE),pipx install reuse)
 	@cmp -s LICENSE LICENSES/MIT.txt || { \
@@ -205,6 +222,28 @@ reuse:
 	    echo "  cp LICENSE LICENSES/MIT.txt"; \
 	    exit 1; \
 	}
+	@drifting=$$(git grep -n -E '^[[:blank:]]*[#*/;-]*[[:blank:]]*SPDX-FileCopyrightText:' -- \
+	        $$(git ls-files | grep -v -x -F '$(COPYRIGHT_EXEMPT)') \
+	    | awk -v want='$(SPDX_COPYRIGHT)' '{ \
+	        line = $$0; sub(/^[^:]*:[0-9]+:/, "", line); \
+	        sub(/^[[:blank:]]*[#*\/;-]*[[:blank:]]*/, "", line); \
+	        if (line != want) print $$0 }') ; \
+	if [ -n "$$drifting" ]; then \
+	    echo "Copyright notices have drifted from the one holder this project uses."; \
+	    echo "  tag form:   $(SPDX_COPYRIGHT)"; \
+	    echo "  prose form: $(PLAIN_COPYRIGHT)"; \
+	    echo "  exempt:     $(COPYRIGHT_EXEMPT)"; \
+	    echo; \
+	    echo "$$drifting"; \
+	    exit 1; \
+	fi
+	@plain=$$(sed -n '3p' LICENSE) ; \
+	if [ "$$plain" != "$(PLAIN_COPYRIGHT)" ]; then \
+	    echo "LICENSE line 3 is not the canonical copyright notice."; \
+	    echo "  expected: $(PLAIN_COPYRIGHT)"; \
+	    echo "  found:    $$plain"; \
+	    exit 1; \
+	fi
 	$(REUSE) lint
 
 # ── Tests ────────────────────────────────────────────────────────────────────

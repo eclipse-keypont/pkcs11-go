@@ -1,7 +1,7 @@
 /*
  * shim.h — C surface the Go binding calls into.
  *
- * SPDX-FileCopyrightText: Copyright (c) 2026 The Eclipse Foundation and pkcs11-go Contributors
+ * SPDX-FileCopyrightText: 2026 Contributors to the Eclipse KeyPont project
  * SPDX-License-Identifier: MIT
  *
  * These wrappers hide two things from Go: the platform-specific dynamic loader

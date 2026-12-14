@@ -1,7 +1,7 @@
 /*
  * platform.h — Cryptoki platform-configuration shim.
  *
- * SPDX-FileCopyrightText: Copyright (c) 2026 The Eclipse Foundation and pkcs11-go Contributors
+ * SPDX-FileCopyrightText: 2026 Contributors to the Eclipse KeyPont project
  * SPDX-License-Identifier: MIT
  *
  * PKCS #11 requires the consumer to supply five platform-specific macros and a
