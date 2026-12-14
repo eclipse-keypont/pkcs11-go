@@ -16,6 +16,18 @@ independent of the PKCS #11 specification revision the binding targets, which is
 
 ## [Unreleased]
 
+### Added
+
+- `p11/example_test.go` and `cryptoki/example_test.go`: the worked examples the
+  README used to carry as one 130-line snippet now live as Go examples, compiled
+  by the test suite and rendered by pkg.go.dev. Two of them carry an `// Output:`
+  comment and run in `go test`; the rest need a token, so they compile only.
+  `README.md` links to them instead of duplicating them, which is what stops the
+  documented API from drifting from the real one.
+- `CONTRIBUTING.md` and `docs/packaging.md`, `docs/releasing.md`: the checks CI
+  runs, the repack recipe for archives that cannot ship the OASIS headers, and
+  the verification/release-bump rules, moved out of the README.
+
 ### Fixed
 
 - The loader no longer reads a function list that reports a version other than
@@ -44,6 +56,16 @@ independent of the PKCS #11 specification revision the binding targets, which is
 - PKCS #11 v3.2 remains the version this binding targets. v3.3 is still a
   working draft, so a layout other than 3.2 is not supported until it is
   published.
+- `README.md` restructured from 608 to about 250 lines: one Quick start instead
+  of a combined snippet, `go get` added, the duplicate "Building from the
+  headers" merged into the header section, the four "run a CI check" sections
+  folded into `CONTRIBUTING.md`, the layout tree refreshed, and all link
+  definitions collected at the end.
+- `SECURITY.md` rewritten to the Eclipse Foundation section names and cut from
+  112 to about 90 lines. The "Supported versions" table named `v1.2.x` as active
+  development and `v1.1.x` as receiving fixes until 1.2.0 shipped, five minors
+  after the fact; it is now one sentence of practice — fixes land on `main` and
+  ship in the next tagged release, with no long-term-support branch.
 - One copyright holder, in one form: `2026 Contributors to the Eclipse KeyPont
   project` in every `SPDX-FileCopyrightText` tag, and `Copyright (c) 2026
   Contributors to the Eclipse KeyPont project` in `LICENSE` and
