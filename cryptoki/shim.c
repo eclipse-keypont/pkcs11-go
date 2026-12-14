@@ -27,20 +27,21 @@
 #  include <sys/mman.h> /* mlock / munlock */
 #endif
 
-/* Local function-pointer types for the two module entry points we resolve by
+/* Local function-pointer types for the module entry points we resolve by
  * name. Declaring them here keeps the shim independent of whichever spelling
  * the header uses for these typedefs. */
 typedef CK_RV (*ck_get_function_list_fn)(CK_FUNCTION_LIST_PTR_PTR);
 typedef CK_RV (*ck_get_interface_fn)(CK_UTF8CHAR_PTR, CK_VERSION_PTR,
                                      CK_INTERFACE_PTR_PTR, CK_FLAGS);
+typedef CK_RV (*ck_get_interface_list_fn)(CK_INTERFACE_PTR, CK_ULONG_PTR);
 
 struct ckModule {
 	void *dl;                       /* dlopen / LoadLibrary handle */
 	CK_FUNCTION_LIST_PTR fns;       /* base 2.x function list (always set) */
 	CK_FUNCTION_LIST_3_2_PTR fns32; /* 3.2 function list, or NULL */
 	/* fnsBase is the list used for the common (2.x) entry points. It points at
-	 * fns32 when the module offers a >= 3.2 interface, so every call goes
-	 * through the newest list the module advertises, and at fns otherwise. The
+	 * fns32 when the module offers a 3.2 interface, so every call goes
+	 * through the 3.2 list, and at fns otherwise. The
 	 * 3.2 list begins with the same CK_FUNCTION_LIST layout, so the common
 	 * members are reached identically (P19). */
 	CK_FUNCTION_LIST_PTR fnsBase;
@@ -176,9 +177,78 @@ int ck_munlock(void *p, size_t n) {
 		}                                                  \
 	} while (0)
 
-/* Try to obtain the 3.2 function list via C_GetInterface("PKCS 11"). Leaves
- * m->fns32 NULL if the module predates 3.0 or does not offer a >= 3.2
- * interface. The default interface name "PKCS 11" is defined by the spec. */
+/* CK_MAX_INTERFACES bounds the interface list ck_resolve_v32 will read from
+ * C_GetInterfaceList. A module offers a handful of interfaces; the bound only
+ * stops a nonsensical count from driving the allocation. */
+#define CK_MAX_INTERFACES 64
+
+/* ck_v32_list returns iface's function list as a CK_FUNCTION_LIST_3_2 when, and
+ * only when, iface is a "PKCS 11" interface whose list reports version exactly
+ * 3.2; NULL otherwise.
+ *
+ * Every function list begins with its CK_VERSION, so the version can be read
+ * before the layout is known. The match is exact on purpose. A list reporting
+ * another version is not known to start with the 3.2 layout: nothing in the
+ * specification promises a 4.x list does, and the PKCS #11 v3.3 working draft
+ * headers insert the new v3.3 functions among the existing entries rather than
+ * appending them. Reading such a list as 3.2 would send every call, the common
+ * 2.x ones included, through the wrong function pointer. */
+static CK_FUNCTION_LIST_3_2_PTR ck_v32_list(CK_INTERFACE_PTR iface) {
+	if (iface == NULL || iface->pInterfaceName == NULL || iface->pFunctionList == NULL) {
+		return NULL;
+	}
+	if (strcmp((const char *)iface->pInterfaceName, "PKCS 11") != 0) {
+		return NULL;
+	}
+	CK_VERSION_PTR version = (CK_VERSION_PTR)iface->pFunctionList;
+	if (version->major != 3 || version->minor != 2) {
+		return NULL;
+	}
+	return (CK_FUNCTION_LIST_3_2_PTR)iface->pFunctionList;
+}
+
+/* ck_find_v32_in_list scans the module's C_GetInterfaceList for a 3.2 "PKCS 11"
+ * interface. It is the last resort of ck_resolve_v32, for a module that
+ * refuses lookups by version and whose default interface is not 3.2 (a 3.3
+ * module, say) but which still lists one. Returns NULL when the module exports
+ * no C_GetInterfaceList, the call fails, or no listed interface qualifies. */
+static CK_FUNCTION_LIST_3_2_PTR ck_find_v32_in_list(void *dl) {
+	ck_get_interface_list_fn get_list =
+	    (ck_get_interface_list_fn)ck_sym(dl, "C_GetInterfaceList");
+	if (get_list == NULL) {
+		return NULL;
+	}
+	CK_ULONG count = 0;
+	if (get_list(NULL_PTR, &count) != CKR_OK || count == 0 || count > CK_MAX_INTERFACES) {
+		return NULL;
+	}
+	CK_INTERFACE_PTR ifaces = (CK_INTERFACE_PTR)calloc(ck_size(count), sizeof(CK_INTERFACE));
+	if (ifaces == NULL) {
+		return NULL;
+	}
+	CK_FUNCTION_LIST_3_2_PTR found = NULL;
+	CK_ULONG got = count;
+	if (get_list(ifaces, &got) == CKR_OK && got <= count) {
+		for (CK_ULONG i = 0; i < got && found == NULL; i++) {
+			found = ck_v32_list(&ifaces[i]);
+		}
+	}
+	free(ifaces);
+	return found;
+}
+
+/* ck_resolve_v32 looks for the module's PKCS #11 3.2 function list. It leaves
+ * m->fns32 NULL when the module predates 3.0 or offers no interface that
+ * ck_v32_list accepts; the binding then uses the 2.x list from
+ * C_GetFunctionList only, and the v3.2 entry points report
+ * CKR_FUNCTION_NOT_SUPPORTED. The default interface name "PKCS 11" is defined
+ * by the specification. In order, it tries:
+ *
+ *   1. C_GetInterface("PKCS 11", {3, 2}): the module's 3.2 interface by name.
+ *   2. C_GetInterface("PKCS 11", NULL): the default interface, which some
+ *      modules return although they refuse lookups by version.
+ *   3. C_GetInterfaceList: any listed 3.2 interface, for a module whose
+ *      default is another version and which refuses lookups by version. */
 static void ck_resolve_v32(ckModule *m) {
 	ck_get_interface_fn get_interface =
 	    (ck_get_interface_fn)ck_sym(m->dl, "C_GetInterface");
@@ -186,30 +256,25 @@ static void ck_resolve_v32(ckModule *m) {
 		return;
 	}
 
-	CK_INTERFACE_PTR iface = NULL;
 	CK_UTF8CHAR name[] = "PKCS 11";
-	/* Ask for version 3.2 by name first. A NULL version returns the module's
-	 * default interface, which need not be its newest: a module whose default
-	 * is 3.0 but which also implements 3.2 would otherwise be treated as having
-	 * no 3.2 interface. */
 	CK_VERSION want = {3, 2};
-	if (get_interface(name, &want, &iface, 0) != CKR_OK || iface == NULL) {
-		/* Fall back to the default interface: a module may implement only
-		 * that lookup, or offer a newer 3.x than the version asked for. */
-		iface = NULL;
-		if (get_interface(name, NULL_PTR, &iface, 0) != CKR_OK || iface == NULL) {
+	CK_INTERFACE_PTR iface = NULL;
+	if (get_interface(name, &want, &iface, 0) == CKR_OK) {
+		m->fns32 = ck_v32_list(iface);
+		if (m->fns32 != NULL) {
 			return;
 		}
 	}
 
-	CK_FUNCTION_LIST_3_2_PTR list = (CK_FUNCTION_LIST_3_2_PTR)iface->pFunctionList;
-	if (list == NULL) {
-		return;
+	iface = NULL;
+	if (get_interface(name, NULL_PTR, &iface, 0) == CKR_OK) {
+		m->fns32 = ck_v32_list(iface);
+		if (m->fns32 != NULL) {
+			return;
+		}
 	}
-	if (list->version.major > 3 ||
-	    (list->version.major == 3 && list->version.minor >= 2)) {
-		m->fns32 = list;
-	}
+
+	m->fns32 = ck_find_v32_in_list(m->dl);
 }
 
 ckModule *ck_load(const char *path, CK_RV *rv, char *errbuf, size_t errlen) {

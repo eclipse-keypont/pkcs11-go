@@ -16,8 +16,9 @@ import (
 
 // This file implements the PKCS #11 v3.2 entry points. They are dispatched
 // through the module's 3.2 function list, which the loader resolves via
-// C_GetInterface (see SupportsV32). On a module that exposes only a 2.x
-// interface every method here returns an error wrapping CKR_FUNCTION_NOT_SUPPORTED.
+// C_GetInterface or C_GetInterfaceList (see SupportsV32). On a module that
+// exposes only a 2.x interface every method here returns an error wrapping
+// CKR_FUNCTION_NOT_SUPPORTED.
 
 // EncapsulateKey runs a KEM encapsulation (C_EncapsulateKey): it generates a
 // fresh shared secret as a key object (described by tmpl) under the public key

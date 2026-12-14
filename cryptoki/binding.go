@@ -122,8 +122,12 @@ func (c *Ctx) Destroy() {
 	c.module = nil
 }
 
-// SupportsV32 reports whether the loaded module advertises the PKCS #11 v3.2
-// interface (via C_GetInterface). The v3.2-only methods require this.
+// SupportsV32 reports whether the loaded module offers a PKCS #11 v3.2
+// interface: one, found through C_GetInterface or C_GetInterfaceList, whose
+// function list reports version 3.2 exactly. The v3.2-only methods require
+// this. A module that offers only a newer interface, such as 3.3 or 4.0,
+// reports false until the binding supports that version's layout; its common
+// (2.x) entry points still work through C_GetFunctionList.
 func (c *Ctx) SupportsV32() bool {
 	if c == nil {
 		return false

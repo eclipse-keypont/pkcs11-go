@@ -14,6 +14,37 @@ Versions here describe the Go API of the `cryptoki` and `p11` packages. They are
 independent of the PKCS #11 specification revision the binding targets, which is
 [OASIS PKCS #11 v3.2](https://docs.oasis-open.org/pkcs11/pkcs11-spec/v3.2/pkcs11-spec-v3.2.html).
 
+## [Unreleased]
+
+### Fixed
+
+- The loader no longer reads a function list that reports a version other than
+  3.2 as a `CK_FUNCTION_LIST_3_2`. It used to accept any list reporting 3.2 or
+  later, including a newer 3.x or any 4.x, from a module's default interface,
+  and then send every call through it, the common 2.x entry points included.
+  Nothing promises that a newer list starts with the 3.2 layout. The PKCS #11
+  v3.3 working-draft headers insert the new v3.3 functions among the existing
+  entries: in them the 2.x `CK_FUNCTION_LIST` grows from 68 to 82 entries and
+  `C_SignInit` moves from slot 42 to 49. A module built from those headers would
+  have had its calls sent to the wrong functions. The list is now used as a 3.2
+  list only when it reports exactly 3.2.
+
+### Changed
+
+- The v3.2 interface is looked for in three places, in order:
+  `C_GetInterface("PKCS 11", {3, 2})`, the module's default interface, and now
+  `C_GetInterfaceList`. The new last step finds the 3.2 interface of a module
+  that refuses lookups by version and whose default interface is a newer
+  version.
+- A module that offers only a newer interface (3.3, 4.0) and no 3.2 interface
+  now reports `SupportsV32() == false`. Its common entry points go through the
+  2.x list from `C_GetFunctionList`, as before, and the v3.2-only methods return
+  `CKR_FUNCTION_NOT_SUPPORTED`. Before, such a module reported `true` and every
+  call was routed through a list whose layout was not known.
+- PKCS #11 v3.2 remains the version this binding targets. v3.3 is still a
+  working draft, so a layout other than 3.2 is not supported until it is
+  published.
+
 ## [1.6.2] - 2026-12-11
 
 ### Changed
