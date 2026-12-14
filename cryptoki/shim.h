@@ -23,8 +23,10 @@
 /*
  * ckModule bundles everything resolved for one loaded PKCS #11 module: the
  * dynamic-library handle, the base (2.x) function list that every module
- * exports, and — when the module advertises PKCS #11 >= 3.2 via C_GetInterface
- * — the richer 3.2 function list used for the v3.2-only entry points.
+ * exports, and — when the module offers an interface whose function list
+ * reports version 3.2 exactly — the richer 3.2 function list used for the
+ * v3.2-only entry points. A list reporting any other version (3.3, 4.0) is
+ * never read as a 3.2 list, since its layout is not known to match.
  */
 typedef struct ckModule ckModule;
 
@@ -250,7 +252,7 @@ CK_RV ck_decrypt_verify_update(ckModule *m, CK_SESSION_HANDLE sh,
 /* ── PKCS #11 v3.2 entry points (dispatched via the 3.2 function list) ─────── */
 
 /* Each of these returns CKR_FUNCTION_NOT_SUPPORTED when the module did not
- * advertise a >= 3.2 interface (i.e. ck_has_v32 is false). */
+ * offer a 3.2 interface (i.e. ck_has_v32 is false). */
 
 CK_RV ck_encapsulate_key(ckModule *m, CK_SESSION_HANDLE sh, CK_MECHANISM_PTR mech,
                          CK_OBJECT_HANDLE pubKey, CK_ATTRIBUTE_PTR tmpl,
