@@ -1,7 +1,7 @@
 /*
  * shim.c — dynamic loader and CK_FUNCTION_LIST dispatch for the Go binding.
  *
- * SPDX-FileCopyrightText: Copyright (c) 2026 The Eclipse Foundation and pkcs11-go Contributors
+ * SPDX-FileCopyrightText: 2026 Contributors to the Eclipse KeyPont project
  * SPDX-License-Identifier: MIT
  *
  * Original implementation derived from the OASIS PKCS #11 v3.2 specification

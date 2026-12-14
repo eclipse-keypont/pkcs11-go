@@ -1,5 +1,5 @@
 <!--
-SPDX-FileCopyrightText: Copyright (c) 2026 The Eclipse Foundation and pkcs11-go Contributors
+SPDX-FileCopyrightText: 2026 Contributors to the Eclipse KeyPont project
 SPDX-License-Identifier: MIT
 -->
 
@@ -44,6 +44,19 @@ independent of the PKCS #11 specification revision the binding targets, which is
 - PKCS #11 v3.2 remains the version this binding targets. v3.3 is still a
   working draft, so a layout other than 3.2 is not supported until it is
   published.
+- One copyright holder, in one form: `2026 Contributors to the Eclipse KeyPont
+  project` in every `SPDX-FileCopyrightText` tag, and `Copyright (c) 2026
+  Contributors to the Eclipse KeyPont project` in `LICENSE` and
+  `LICENSES/MIT.txt`, whose MIT notice clause is what the grant hangs on. The
+  tags drop the `Copyright (c)` prefix because the tag already states it — the
+  form the [REUSE FAQ](https://reuse.software/faq/#standard-copyright) recommends.
+  `README.md` no longer claimed a second holder, `Copyright © 2026 The Eclipse
+  Foundation.`, that existed nowhere else in the tree, and no longer scoped the
+  MIT grant to "the Go code and `internal/headers/platform.h`" — that phrasing
+  read as an inventory and left `cryptoki/testdata/*.c` and the `*.md` files
+  looking exempt. The one exception is the three vendored OASIS headers, and it
+  is now stated as one. `make reuse` fails if a notice drifts from the holder or
+  loses the OASIS exception (#80).
 
 ## [1.6.2] - 2026-12-11
 

@@ -1,5 +1,5 @@
 <!--
-SPDX-FileCopyrightText: Copyright (c) 2026 The Eclipse Foundation and pkcs11-go Contributors
+SPDX-FileCopyrightText: 2026 Contributors to the Eclipse KeyPont project
 SPDX-License-Identifier: MIT
 -->
 
@@ -295,11 +295,12 @@ of the underlying C API, which is fixed by the OASIS standard.
 
 ## License
 
-- The Go code and `internal/headers/platform.h` are MIT licensed —
-  Copyright © 2026 The Eclipse Foundation. See [LICENSE](./LICENSE).
-- The three vendored OASIS headers under [`internal/headers/`](./internal/headers/)
-  remain under their own OASIS copyright and the OASIS IPR Policy; they are
-  redistributed verbatim. See [NOTICE.md](./NOTICE.md).
+- This project is MIT licensed — Copyright (c) 2026 Contributors to the Eclipse
+  KeyPont project. See [LICENSE](./LICENSE).
+- Exception: the three OASIS PKCS #11 headers vendored verbatim under
+  [`internal/headers/`](./internal/headers/) keep their own OASIS copyright and
+  are redistributed under the OASIS IPR Policy, not MIT. See
+  [NOTICE.md](./NOTICE.md).
 
 ## Layout
 

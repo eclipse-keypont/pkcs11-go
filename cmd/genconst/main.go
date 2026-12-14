@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: Copyright (c) 2026 The Eclipse Foundation and pkcs11-go Contributors
+// SPDX-FileCopyrightText: 2026 Contributors to the Eclipse KeyPont project
 // SPDX-License-Identifier: MIT
 
 // Command genconst translates the #define constants in the OASIS PKCS #11 type
@@ -323,7 +323,7 @@ func collapse(v string) string {
 // REUSE markers keep the linter from parsing `MIT\n\n` out of the Go string
 // literal as an invalid licence expression.
 func writeBanner(b *bytes.Buffer, pkg, header string) {
-	fmt.Fprintf(b, "// SPDX-FileCopyrightText: Copyright (c) 2026 The Eclipse Foundation and pkcs11-go Contributors\n")
+	fmt.Fprintf(b, "// SPDX-FileCopyrightText: 2026 Contributors to the Eclipse KeyPont project\n")
 	// REUSE-IgnoreStart
 	fmt.Fprintf(b, "// SPDX-License-Identifier: MIT\n\n")
 	// REUSE-IgnoreEnd

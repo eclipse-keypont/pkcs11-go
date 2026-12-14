@@ -1,5 +1,5 @@
 <!--
-SPDX-FileCopyrightText: Copyright (c) 2026 The Eclipse Foundation and pkcs11-go Contributors
+SPDX-FileCopyrightText: 2026 Contributors to the Eclipse KeyPont project
 SPDX-License-Identifier: MIT
 -->
 
@@ -18,7 +18,7 @@ Upstream source: <https://github.com/oasis-tcs/pkcs11>
 Specification:   <https://docs.oasis-open.org/pkcs11/pkcs11-spec/v3.2/pkcs11-spec-v3.2.html>
 
 `internal/headers/platform.h` is **not** an OASIS file. It is original work
-(Copyright © 2026 The Eclipse Foundation and pkcs11-go Contributors, MIT) that supplies the five
+(Copyright (c) 2026 Contributors to the Eclipse KeyPont project, MIT) that supplies the five
 platform-configuration macros the OASIS headers require callers to define, per
 the documentation block at the top of `pkcs11.h`.
 
@@ -60,12 +60,31 @@ that, and the REUSE workflow runs it on every push and pull request.
   List. The notice and a pointer to the policy document are in
   `LICENSES/LicenseRef-OASIS-IPR-Policy.txt`.
 
-Every copyright notice in the tree uses one string — `Copyright (c) 2026 The
-Eclipse Foundation and pkcs11-go Contributors` — so an SPDX or REUSE report
-collects a single holder rather than several spellings of it. "Contributors" is
-the umbrella term on purpose: the notice covers the original Eclipse Keypont
-work and later contributions from outside it, which copyright does not
-distinguish.
+Every copyright notice in the tree uses one holder — in the SPDX tags as
+`SPDX-FileCopyrightText: 2026 Contributors to the Eclipse KeyPont project`, in
+`LICENSE` and `LICENSES/MIT.txt` as `Copyright (c) 2026 Contributors to the
+Eclipse KeyPont project` — so an SPDX or REUSE report collects a single holder
+rather than several spellings of it. The `Copyright (c)` prefix is dropped from
+the tags because the tag already states it; the REUSE FAQ recommends the form
+`SPDX-FileCopyrightText: [year] [copyright holder]`.
+
+*The Eclipse KeyPont project* is the umbrella over this repository, `crypto11`
+and `gose`, <https://github.com/eclipse-keypont>. Naming the umbrella rather than
+this single repository is deliberate: `crypto11` depends on `pkcs11-go` and `gose`
+depends on `crypto11`, so a distribution that packages the chain collects one
+holder instead of one per repository. "Contributors" is the umbrella term on
+purpose — the notice covers the original Eclipse Keypont work and later
+contributions from outside it, which copyright does not distinguish, and every
+author of a file holds copyright in it whether or not they maintain it.
+
+Two consequences, both enforced by `make reuse`:
+
+- A notice that drifts from that holder — a `©`, a re-added `Copyright (c)`
+  prefix, `maintainers`, `authors`, a renamed umbrella — fails the build, because
+  the phrasing of a copyright statement is what a downstream summary quotes.
+- The one exception is the three vendored OASIS headers, declared in
+  `internal/headers/REUSE.toml` as above. They keep the OASIS notice verbatim;
+  the MIT grant does not apply to them.
 
 `reuse` describes who holds what and under which terms; it deliberately does not
 say which files a distributor may ship. Repacking the OASIS headers out of a
