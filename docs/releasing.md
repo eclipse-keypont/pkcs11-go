@@ -64,6 +64,7 @@ release` with the bump you want. It derives the version from the newest `v*` tag
 if the changelog has no dated section for it, or if the tag already exists.
 
 ```sh
+make release BUMP=patch            # 1.6.2       -> 1.6.3
 make release BUMP=minor            # 1.6.2       -> 1.7.0
 make release BUMP=rc               # 1.7.0-rc.1  -> 1.7.0-rc.2
 make release BUMP=final            # 1.7.0-rc.2  -> 1.7.0
