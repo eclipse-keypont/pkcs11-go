@@ -68,7 +68,7 @@ type GCMParams struct {
 }
 
 // GCMParamsSize is the size in bytes of the CK_GCM_PARAMS struct this binding
-// passes to the module: 48 on LP64 (Linux/macOS), 36 on LLP64 (Windows 64-bit),
+// passes to the module: 48 on LP64 (Linux/macOS), 32 on LLP64 (Windows 64-bit),
 // 24 on 32-bit targets. It is exported so a caller can detect a vendor header
 // whose layout differs.
 const GCMParamsSize = C.sizeof_CK_GCM_PARAMS
@@ -87,7 +87,7 @@ func NewGCMParams(iv, aad []byte, tagBits int) *GCMParams {
 	if tagBits <= 0 || tagBits > 128 || tagBits%8 != 0 {
 		panic(fmt.Sprintf("cryptoki: NewGCMParams: tagBits must be byte-aligned in (0,128], got %d", tagBits))
 	}
-	gp := (*C.CK_GCM_PARAMS)(cMalloc(C.size_t(unsafe.Sizeof(C.CK_GCM_PARAMS{}))))
+	gp := (*C.CK_GCM_PARAMS)(cMalloc(C.sizeof_CK_GCM_PARAMS))
 	ivPtr, ivLen := cBytes(iv)
 	aadPtr, aadLen := cBytes(aad)
 	gp.pIv = (C.CK_BYTE_PTR)(ivPtr)
@@ -112,7 +112,7 @@ func NewGCMParamsHSMIV(ivLen int, aad []byte, tagBits int) *GCMParams {
 	if ivLen <= 0 {
 		panic(fmt.Sprintf("cryptoki: NewGCMParamsHSMIV: ivLen must be positive, got %d", ivLen))
 	}
-	gp := (*C.CK_GCM_PARAMS)(cMalloc(C.size_t(unsafe.Sizeof(C.CK_GCM_PARAMS{}))))
+	gp := (*C.CK_GCM_PARAMS)(cMalloc(C.sizeof_CK_GCM_PARAMS))
 	ivPtr := cMalloc(C.size_t(ivLen))
 	C.ck_memzero(ivPtr, C.size_t(ivLen))
 	aadPtr, aadLen := cBytes(aad)
@@ -136,7 +136,7 @@ func (p *GCMParams) build() (unsafe.Pointer, C.CK_ULONG, func()) {
 	}
 	p.inUse++
 	p.mu.Unlock()
-	return unsafe.Pointer(p.gp), C.CK_ULONG(unsafe.Sizeof(C.CK_GCM_PARAMS{})), func() {
+	return unsafe.Pointer(p.gp), C.CK_ULONG(C.sizeof_CK_GCM_PARAMS), func() {
 		p.mu.Lock()
 		defer p.mu.Unlock()
 		p.inUse--
@@ -222,14 +222,14 @@ func (p *oaepParams) hashMechanisms() []uint {
 }
 
 func (p *oaepParams) build() (unsafe.Pointer, C.CK_ULONG, func()) {
-	op := (*C.CK_RSA_PKCS_OAEP_PARAMS)(cMalloc(C.size_t(unsafe.Sizeof(C.CK_RSA_PKCS_OAEP_PARAMS{}))))
+	op := (*C.CK_RSA_PKCS_OAEP_PARAMS)(cMalloc(C.sizeof_CK_RSA_PKCS_OAEP_PARAMS))
 	src, srcLen := cBytes(p.sourceData)
 	op.hashAlg = C.CK_MECHANISM_TYPE(p.hashAlg)
 	op.mgf = C.CK_RSA_PKCS_MGF_TYPE(p.mgf)
 	op.source = C.CK_RSA_PKCS_OAEP_SOURCE_TYPE(p.source)
-	op.pSourceData = C.CK_VOID_PTR(src)
+	C.ck_oaep_set_source_data(op, src)
 	op.ulSourceDataLen = srcLen
-	return unsafe.Pointer(op), C.CK_ULONG(unsafe.Sizeof(C.CK_RSA_PKCS_OAEP_PARAMS{})), func() {
+	return unsafe.Pointer(op), C.CK_ULONG(C.sizeof_CK_RSA_PKCS_OAEP_PARAMS), func() {
 		free(src)
 		C.free(unsafe.Pointer(op))
 	}
@@ -270,11 +270,11 @@ func withMGFHash(hashes []uint, mgf uint) []uint {
 }
 
 func (p *pssParams) build() (unsafe.Pointer, C.CK_ULONG, func()) {
-	pp := (*C.CK_RSA_PKCS_PSS_PARAMS)(cMalloc(C.size_t(unsafe.Sizeof(C.CK_RSA_PKCS_PSS_PARAMS{}))))
+	pp := (*C.CK_RSA_PKCS_PSS_PARAMS)(cMalloc(C.sizeof_CK_RSA_PKCS_PSS_PARAMS))
 	pp.hashAlg = C.CK_MECHANISM_TYPE(p.hashAlg)
 	pp.mgf = C.CK_RSA_PKCS_MGF_TYPE(p.mgf)
 	pp.sLen = C.CK_ULONG(p.saltLen)
-	return unsafe.Pointer(pp), C.CK_ULONG(unsafe.Sizeof(C.CK_RSA_PKCS_PSS_PARAMS{})), func() {
+	return unsafe.Pointer(pp), C.CK_ULONG(C.sizeof_CK_RSA_PKCS_PSS_PARAMS), func() {
 		C.free(unsafe.Pointer(pp))
 	}
 }
@@ -304,15 +304,15 @@ func (p *ecdh1Params) hashMechanisms() []uint {
 }
 
 func (p *ecdh1Params) build() (unsafe.Pointer, C.CK_ULONG, func()) {
-	ep := (*C.CK_ECDH1_DERIVE_PARAMS)(cMalloc(C.size_t(unsafe.Sizeof(C.CK_ECDH1_DERIVE_PARAMS{}))))
+	ep := (*C.CK_ECDH1_DERIVE_PARAMS)(cMalloc(C.sizeof_CK_ECDH1_DERIVE_PARAMS))
 	shared, sharedLen := cBytes(p.sharedData)
 	public, publicLen := cBytes(p.publicData)
 	ep.kdf = C.CK_EC_KDF_TYPE(p.kdf)
 	ep.pSharedData = (C.CK_BYTE_PTR)(shared)
 	ep.ulSharedDataLen = sharedLen
-	ep.pPublicData = (C.CK_BYTE_PTR)(public)
+	C.ck_ecdh1_set_public_data(ep, public)
 	ep.ulPublicDataLen = publicLen
-	return unsafe.Pointer(ep), C.CK_ULONG(unsafe.Sizeof(C.CK_ECDH1_DERIVE_PARAMS{})), func() {
+	return unsafe.Pointer(ep), C.CK_ULONG(C.sizeof_CK_ECDH1_DERIVE_PARAMS), func() {
 		zfree(shared, sharedLen)
 		free(public)
 		C.free(unsafe.Pointer(ep))
@@ -405,12 +405,12 @@ func NewSignAdditionalContext(hedgeVariant uint, context []byte) (MechanismParam
 }
 
 func (p *signAdditionalContext) build() (unsafe.Pointer, C.CK_ULONG, func()) {
-	pp := (*C.CK_SIGN_ADDITIONAL_CONTEXT)(cMalloc(C.size_t(unsafe.Sizeof(C.CK_SIGN_ADDITIONAL_CONTEXT{}))))
+	pp := (*C.CK_SIGN_ADDITIONAL_CONTEXT)(cMalloc(C.sizeof_CK_SIGN_ADDITIONAL_CONTEXT))
 	context, contextLen := cBytes(p.pContext)
 	pp.hedgeVariant = C.CK_HEDGE_TYPE(p.hedgeVariant)
-	pp.pContext = C.CK_BYTE_PTR(context)
+	C.ck_sign_context_set(pp, context)
 	pp.ulContextLen = contextLen
-	return unsafe.Pointer(pp), C.CK_ULONG(unsafe.Sizeof(C.CK_SIGN_ADDITIONAL_CONTEXT{})), func() {
+	return unsafe.Pointer(pp), C.CK_ULONG(C.sizeof_CK_SIGN_ADDITIONAL_CONTEXT), func() {
 		zfree(context, contextLen)
 		C.free(unsafe.Pointer(pp))
 	}
@@ -471,13 +471,13 @@ func (p *hashSignAdditionalContext) hashMechanisms() []uint {
 }
 
 func (p *hashSignAdditionalContext) build() (unsafe.Pointer, C.CK_ULONG, func()) {
-	pp := (*C.CK_HASH_SIGN_ADDITIONAL_CONTEXT)(cMalloc(C.size_t(unsafe.Sizeof(C.CK_HASH_SIGN_ADDITIONAL_CONTEXT{}))))
+	pp := (*C.CK_HASH_SIGN_ADDITIONAL_CONTEXT)(cMalloc(C.sizeof_CK_HASH_SIGN_ADDITIONAL_CONTEXT))
 	context, contextLen := cBytes(p.pContext)
 	pp.hedgeVariant = C.CK_HEDGE_TYPE(p.hedgeVariant)
-	pp.pContext = C.CK_BYTE_PTR(context)
+	C.ck_hash_sign_context_set(pp, context)
 	pp.ulContextLen = contextLen
 	pp.hash = C.CK_MECHANISM_TYPE(p.hash)
-	return unsafe.Pointer(pp), C.CK_ULONG(unsafe.Sizeof(C.CK_HASH_SIGN_ADDITIONAL_CONTEXT{})), func() {
+	return unsafe.Pointer(pp), C.CK_ULONG(C.sizeof_CK_HASH_SIGN_ADDITIONAL_CONTEXT), func() {
 		zfree(context, contextLen)
 		C.free(unsafe.Pointer(pp))
 	}

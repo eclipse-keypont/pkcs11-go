@@ -175,12 +175,12 @@ func cMechanism(m *Mechanism) (C.CK_MECHANISM_PTR, func(), error) {
 	if err := checkMechanismUse(m); err != nil {
 		return nil, nil, err
 	}
-	mech := (*C.CK_MECHANISM)(cMalloc(C.size_t(unsafe.Sizeof(C.CK_MECHANISM{}))))
+	mech := (*C.CK_MECHANISM)(cMalloc(C.sizeof_CK_MECHANISM))
 	mech.mechanism = C.CK_MECHANISM_TYPE(m.Mechanism)
 
 	if m.params != nil {
 		ptr, plen, freeParam := m.params.build()
-		mech.pParameter = C.CK_VOID_PTR(ptr)
+		C.ck_mechanism_set_parameter(mech, ptr)
 		mech.ulParameterLen = plen
 		return mech, func() {
 			freeParam()
@@ -189,7 +189,7 @@ func cMechanism(m *Mechanism) (C.CK_MECHANISM_PTR, func(), error) {
 	}
 
 	param, plen := cBytes(m.Parameter)
-	mech.pParameter = C.CK_VOID_PTR(param)
+	C.ck_mechanism_set_parameter(mech, param)
 	mech.ulParameterLen = plen
 	return mech, func() {
 		// A mechanism parameter may carry sensitive values (e.g. an IV); scrub it.
@@ -227,7 +227,7 @@ func cAttributes(tmpl []*Attribute) (C.CK_ATTRIBUTE_PTR, C.CK_ULONG, func(), err
 		if p != nil {
 			values = append(values, buf{p, l})
 		}
-		list[i].pValue = C.CK_VOID_PTR(p)
+		C.ck_attribute_set_value(&list[i], p)
 		list[i].ulValueLen = l
 	}
 	return arr, C.CK_ULONG(n), func() {
@@ -287,7 +287,7 @@ func cAttributeArray(n int, who string) *C.CK_ATTRIBUTE {
 	if n == 0 {
 		return nil
 	}
-	elem := unsafe.Sizeof(C.CK_ATTRIBUTE{})
+	elem := uintptr(C.sizeof_CK_ATTRIBUTE)
 	if !cAttributesFits(n, elem) {
 		panic(fmt.Sprintf("cryptoki: %s: template too large (%d attributes)", who, n))
 	}

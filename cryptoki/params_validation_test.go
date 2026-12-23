@@ -31,12 +31,12 @@ func TestNewPSSParamsAcceptsZeroSalt(t *testing.T) {
 }
 
 // TestGCMParamsSizeSane checks the exported struct size matches the OASIS v3.2
-// six-field layout: three pointers plus three CK_ULONGs. A different value
+// six-field layout: two pointers plus four CK_ULONGs. A different value
 // means the vendored header is not the spec struct (P18).
 func TestGCMParamsSizeSane(t *testing.T) {
-	want := 3*unsafe.Sizeof(uintptr(0)) + 3*ULongSize
+	want := 2*unsafe.Sizeof(uintptr(0)) + 4*ULongSize
 	if GCMParamsSize != want {
-		t.Fatalf("GCMParamsSize = %d, want %d (3 pointers + 3 CK_ULONG)", GCMParamsSize, want)
+		t.Fatalf("GCMParamsSize = %d, want %d (2 pointers + 4 CK_ULONG)", GCMParamsSize, want)
 	}
 }
 

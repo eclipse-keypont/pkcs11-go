@@ -167,7 +167,7 @@ are all handled.
 | `linux/s390x` (big-endian) | build, vet |
 | `macos/arm64` (Apple silicon) | build, vet, unit tests |
 | `macos/amd64` (Intel) | build, vet, unit tests |
-| `windows/amd64` | loader written, build job disabled until it is fixed |
+| `windows/amd64` | build, vet |
 
 Only `linux/386` runs the unit tests among the cross-compiled targets: an i386 binary executes
 natively on the x86_64 runner, whereas the others would need an emulator. Integration tests run on

@@ -167,7 +167,7 @@ func (c *Ctx) GetAttributeValue(sh SessionHandle, obj ObjectHandle, tmpl []*Attr
 	list := unsafe.Slice(arr, n)
 	for i, a := range tmpl {
 		list[i]._type = C.CK_ATTRIBUTE_TYPE(a.Type)
-		list[i].pValue = nil
+		C.ck_attribute_set_value(&list[i], nil)
 		list[i].ulValueLen = 0
 	}
 
@@ -218,7 +218,7 @@ func (c *Ctx) GetAttributeValue(sh SessionHandle, obj ObjectHandle, tmpl []*Attr
 			if p == nil {
 				panic("cryptoki: C.calloc failed (out of memory)")
 			}
-			list[i].pValue = C.CK_VOID_PTR(p)
+			C.ck_attribute_set_value(&list[i], p)
 			allocs[i] = alloc{p, list[i].ulValueLen}
 		}
 	}
@@ -249,7 +249,7 @@ func (c *Ctx) GetAttributeValue(sh SessionHandle, obj ObjectHandle, tmpl []*Attr
 		if allocs[i].p != nil && list[i].ulValueLen != unavailable &&
 			list[i].ulValueLen <= allocs[i].n {
 			if cn := C.int(list[i].ulValueLen); cn > 0 {
-				a.Value = C.GoBytes(unsafe.Pointer(list[i].pValue), cn)
+				a.Value = C.GoBytes(C.ck_attribute_value(&list[i]), cn)
 			}
 		}
 		out[i] = a

@@ -14,6 +14,19 @@ Versions here describe the Go API of the `cryptoki` and `p11` packages. They are
 independent of the PKCS #11 specification revision the binding targets, which is
 [OASIS PKCS #11 v3.2](https://docs.oasis-open.org/pkcs11/pkcs11-spec/v3.2/pkcs11-spec-v3.2.html).
 
+## [Unreleased]
+
+### Fixed
+
+- The `cryptoki` package now compiles on Windows. The Cryptoki structures are
+  byte-packed there, and cgo omits the fields that packing leaves misaligned
+  (`CK_MECHANISM.pParameter`, `CK_ATTRIBUTE.pValue` and others), so the Go code
+  naming them did not build. Those fields are now accessed through C helpers in
+  `shim.h`, and structure sizes come from C, because Go rounds a packed
+  `CK_ECDH1_DERIVE_PARAMS` up from 28 to 32 bytes and a module rejects that
+  length. The layout passed to modules on other platforms is unchanged. The
+  `windows/amd64` CI build job is enabled again.
+
 ## [1.6.3] - 2026-12-15
 
 ### Added
