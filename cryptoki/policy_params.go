@@ -49,51 +49,51 @@ func digestOfKDF(v uint) (uint, bool) {
 
 var (
 	oaepLayout = rawLayout{
-		size: unsafe.Sizeof(C.CK_RSA_PKCS_OAEP_PARAMS{}),
+		size: uintptr(C.sizeof_CK_RSA_PKCS_OAEP_PARAMS),
 		fields: []rawField{
 			{unsafe.Offsetof(C.CK_RSA_PKCS_OAEP_PARAMS{}.hashAlg), digestAsIs},
 			{unsafe.Offsetof(C.CK_RSA_PKCS_OAEP_PARAMS{}.mgf), digestOfMGF},
 		},
 	}
 	pssLayout = rawLayout{
-		size: unsafe.Sizeof(C.CK_RSA_PKCS_PSS_PARAMS{}),
+		size: uintptr(C.sizeof_CK_RSA_PKCS_PSS_PARAMS),
 		fields: []rawField{
 			{unsafe.Offsetof(C.CK_RSA_PKCS_PSS_PARAMS{}.hashAlg), digestAsIs},
 			{unsafe.Offsetof(C.CK_RSA_PKCS_PSS_PARAMS{}.mgf), digestOfMGF},
 		},
 	}
 	ecdh1Layout = rawLayout{
-		size:   unsafe.Sizeof(C.CK_ECDH1_DERIVE_PARAMS{}),
+		size:   uintptr(C.sizeof_CK_ECDH1_DERIVE_PARAMS),
 		fields: []rawField{{unsafe.Offsetof(C.CK_ECDH1_DERIVE_PARAMS{}.kdf), digestOfKDF}},
 	}
 	ecmqvLayout = rawLayout{
-		size:   unsafe.Sizeof(C.CK_ECMQV_DERIVE_PARAMS{}),
+		size:   uintptr(C.sizeof_CK_ECMQV_DERIVE_PARAMS),
 		fields: []rawField{{unsafe.Offsetof(C.CK_ECMQV_DERIVE_PARAMS{}.kdf), digestOfKDF}},
 	}
 	ecdhAESWrapLayout = rawLayout{
-		size:   unsafe.Sizeof(C.CK_ECDH_AES_KEY_WRAP_PARAMS{}),
+		size:   uintptr(C.sizeof_CK_ECDH_AES_KEY_WRAP_PARAMS),
 		fields: []rawField{{unsafe.Offsetof(C.CK_ECDH_AES_KEY_WRAP_PARAMS{}.kdf), digestOfKDF}},
 	}
 	rsaAESWrapLayout = rawLayout{
-		size:          unsafe.Sizeof(C.CK_RSA_AES_KEY_WRAP_PARAMS{}),
+		size:          uintptr(C.sizeof_CK_RSA_AES_KEY_WRAP_PARAMS),
 		behindPointer: true,
 	}
 	hkdfLayout = rawLayout{
-		size:   unsafe.Sizeof(C.CK_HKDF_PARAMS{}),
-		fields: []rawField{{unsafe.Offsetof(C.CK_HKDF_PARAMS{}.prfHashMechanism), digestAsIs}},
+		size:   uintptr(C.sizeof_CK_HKDF_PARAMS),
+		fields: []rawField{{C.CK_HKDF_PRF_HASH_OFFSET, digestAsIs}},
 	}
 	// The PRF of an SP 800-108 KDF is a MAC mechanism (CKM_SHA256_HMAC,
 	// CKM_AES_CMAC, ...), which the policy judges as it is.
 	sp800108Layout = rawLayout{
-		size:   unsafe.Sizeof(C.CK_SP800_108_KDF_PARAMS{}),
+		size:   uintptr(C.sizeof_CK_SP800_108_KDF_PARAMS),
 		fields: []rawField{{unsafe.Offsetof(C.CK_SP800_108_KDF_PARAMS{}.prfType), digestAsIs}},
 	}
 	sp800108FeedbackLayout = rawLayout{
-		size:   unsafe.Sizeof(C.CK_SP800_108_FEEDBACK_KDF_PARAMS{}),
+		size:   uintptr(C.sizeof_CK_SP800_108_FEEDBACK_KDF_PARAMS),
 		fields: []rawField{{unsafe.Offsetof(C.CK_SP800_108_FEEDBACK_KDF_PARAMS{}.prfType), digestAsIs}},
 	}
 	hashSignLayout = rawLayout{
-		size:   unsafe.Sizeof(C.CK_HASH_SIGN_ADDITIONAL_CONTEXT{}),
+		size:   uintptr(C.sizeof_CK_HASH_SIGN_ADDITIONAL_CONTEXT),
 		fields: []rawField{{unsafe.Offsetof(C.CK_HASH_SIGN_ADDITIONAL_CONTEXT{}.hash), digestAsIs}},
 	}
 )

@@ -13,7 +13,7 @@
 #ifndef ECLIPSE_KEYPONT_PKCS11_SHIM_H
 #define ECLIPSE_KEYPONT_PKCS11_SHIM_H 1
 
-#include <stddef.h>   /* size_t */
+#include <stddef.h>   /* size_t, offsetof */
 
 /* Included by relative path, not through -I, so that the vendored directory is
  * not on the header search path: system-header mode then resolves the
@@ -294,5 +294,48 @@ CK_RV ck_unwrap_key_authenticated(ckModule *m, CK_SESSION_HANDLE sh,
                                   CK_ATTRIBUTE_PTR tmpl, CK_ULONG n,
                                   CK_BYTE_PTR aad, CK_ULONG aadLen,
                                   CK_OBJECT_HANDLE_PTR key);
+
+/* ── Packed-structure field access ────────────────────────────────────────────
+ *
+ * On Windows the Cryptoki structures are byte-packed (see platform.h), which
+ * puts some fields at offsets their type is not aligned for: with a 4-byte
+ * CK_ULONG, CK_MECHANISM.pParameter sits at offset 4. Go cannot represent such
+ * a field, so cgo leaves it out of the generated struct and Go code naming it
+ * does not compile. These helpers reach those fields from C, where the compiler
+ * knows the layout. Use them on every platform; do not name the fields in Go.
+ *
+ * For the same reason, take a structure's size from C.sizeof_T, never from
+ * unsafe.Sizeof(C.T{}): Go rounds the size up to its own alignment, so a packed
+ * CK_ECDH1_DERIVE_PARAMS is 28 bytes in C but 32 in Go. */
+
+static inline void ck_mechanism_set_parameter(CK_MECHANISM_PTR m, void *p) {
+	m->pParameter = p;
+}
+
+static inline void ck_attribute_set_value(CK_ATTRIBUTE_PTR a, void *p) {
+	a->pValue = p;
+}
+
+static inline void *ck_attribute_value(CK_ATTRIBUTE_PTR a) { return a->pValue; }
+
+static inline void ck_oaep_set_source_data(CK_RSA_PKCS_OAEP_PARAMS *params, void *p) {
+	params->pSourceData = p;
+}
+
+static inline void ck_ecdh1_set_public_data(CK_ECDH1_DERIVE_PARAMS *params, void *p) {
+	params->pPublicData = (CK_BYTE_PTR)p;
+}
+
+static inline void ck_sign_context_set(CK_SIGN_ADDITIONAL_CONTEXT *params, void *p) {
+	params->pContext = (CK_BYTE_PTR)p;
+}
+
+static inline void ck_hash_sign_context_set(CK_HASH_SIGN_ADDITIONAL_CONTEXT *params, void *p) {
+	params->pContext = (CK_BYTE_PTR)p;
+}
+
+/* Offset of CK_HKDF_PARAMS.prfHashMechanism, for the same reason: Go's
+ * unsafe.Offsetof cannot name the field when it is packed. */
+enum { CK_HKDF_PRF_HASH_OFFSET = offsetof(CK_HKDF_PARAMS, prfHashMechanism) };
 
 #endif /* ECLIPSE_KEYPONT_PKCS11_SHIM_H */
